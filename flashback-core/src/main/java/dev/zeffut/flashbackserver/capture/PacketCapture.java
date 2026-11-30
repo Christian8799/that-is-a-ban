@@ -11,8 +11,10 @@ import org.bukkit.entity.Player;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
 
 /**
@@ -37,6 +39,7 @@ public final class PacketCapture {
     private static final String RAW_HANDLER_NAME = "thatsaban_flashback_capture_raw";
     private static final String ENCODER = "encoder";
     private static final Logger LOG = Logger.getLogger("ThatsABan-Flashback");
+    private static final AtomicLong CAPTURE_FAILURES = new AtomicLong();
 
     /**
      * Per-player list of sinks. Keyed by player UUID.
@@ -55,41 +58,76 @@ public final class PacketCapture {
      * each outbound packet ONCE and fans the result out to every registered sink. Each sink call is
      * individually guarded so a throwing sink cannot break others or the connection.
      */
-    public static void injectRaw(Player player, PacketSink sink) {
+    public static CompletableFuture<Void> injectRaw(Player player, PacketSink sink) {
         UUID id = player.getUniqueId();
-        // Compute the list entry (idempotent on concurrent calls — first one wins the COWAL value)
+        final Channel channel;
+        try {
+            channel = VersionAdapters.current().channelOf(player);
+        } catch (RuntimeException e) {
+            return CompletableFuture.failedFuture(e);
+        }
+
         CopyOnWriteArrayList<PacketSink> sinks =
                 RAW_SINKS.computeIfAbsent(id, k -> new CopyOnWriteArrayList<>());
         sinks.add(sink);
 
-        Channel channel = VersionAdapters.current().channelOf(player);
-        channel.eventLoop().execute(() -> {
-            if (channel.pipeline().get(RAW_HANDLER_NAME) != null) return; // handler already present
-            // Bound once per recording: building the PLAY codec resolves the player's registry
-            // access, which is far too expensive to redo for every packet on a live connection.
-            final PacketTranslator translator = VersionAdapters.current().translatorFor(player);
-            try {
-                channel.pipeline().addAfter(ENCODER, RAW_HANDLER_NAME, new ChannelDuplexHandler() {
-                    @Override
-                    public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-                        CopyOnWriteArrayList<PacketSink> current = RAW_SINKS.get(id);
-                        if (current != null && !current.isEmpty()) {
-                            try {
-                                capture(player, translator, msg, current);
-                            } catch (Throwable t) {
-                                // Recording must never break the connection it is observing.
-                                LOG.warning("Packet capture failed for " + player.getName() + ": "
-                                        + t.getClass().getSimpleName() + ": " + t.getMessage());
-                            }
-                        }
-                        super.write(ctx, msg, promise);
-                    }
-                });
-            } catch (NoSuchElementException e) {
-                LOG.warning("Could not install raw packet capture for " + player.getName()
-                    + ": no '" + ENCODER + "' handler in the Netty pipeline (Paper internals changed?).");
-            }
+        CompletableFuture<Void> installed = new CompletableFuture<>();
+        installed.whenComplete((ok, error) -> {
+            if (error != null) forgetSink(id, sink);
         });
+        try {
+            channel.eventLoop().execute(() -> {
+                try {
+                    if (channel.pipeline().get(RAW_HANDLER_NAME) == null) {
+                        PacketTranslator translator = VersionAdapters.current().translatorFor(player);
+                        channel.pipeline().addAfter(ENCODER, RAW_HANDLER_NAME,
+                                newHandler(player, id, translator));
+                    }
+                    installed.complete(null);
+                } catch (Throwable t) {
+                    installed.completeExceptionally(t);
+                    if (t instanceof VirtualMachineError vme) throw vme;
+                    LOG.warning("Could not install raw packet capture for " + player.getName() + ": "
+                            + t.getClass().getSimpleName() + ": " + t.getMessage()
+                            + (t instanceof NoSuchElementException
+                            ? " (no '" + ENCODER + "' handler in the Netty pipeline; Paper internals changed?)"
+                            : ""));
+                }
+            });
+        } catch (RuntimeException rejected) {
+            installed.completeExceptionally(rejected);
+        }
+        return installed;
+    }
+
+    private static ChannelDuplexHandler newHandler(Player player, UUID id, PacketTranslator translator) {
+        return new ChannelDuplexHandler() {
+            @Override
+            public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+                CopyOnWriteArrayList<PacketSink> current = RAW_SINKS.get(id);
+                if (current != null && !current.isEmpty()) {
+                    try {
+                        capture(player, translator, msg, current);
+                    } catch (Throwable t) {
+                        if (t instanceof VirtualMachineError vme) throw vme;
+                        long n = CAPTURE_FAILURES.incrementAndGet();
+                        if (n == 1 || n % 1000 == 0) {
+                            LOG.warning("Packet capture failed for " + player.getName() + " ("
+                                    + n + " failure(s) so far): "
+                                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+                        }
+                    }
+                }
+                super.write(ctx, msg, promise);
+            }
+        };
+    }
+
+    private static void forgetSink(UUID id, PacketSink sink) {
+        CopyOnWriteArrayList<PacketSink> sinks = RAW_SINKS.get(id);
+        if (sinks == null) return;
+        sinks.remove(sink);
+        if (sinks.isEmpty()) RAW_SINKS.remove(id, sinks);
     }
 
     /**
@@ -108,6 +146,7 @@ public final class PacketCapture {
                 try {
                     s.accept(player, captured);
                 } catch (Throwable ignored) {
+                    if (ignored instanceof VirtualMachineError vme) throw vme;
                     // one bad sink must not affect others or the connection
                 }
             }
