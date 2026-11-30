@@ -229,7 +229,9 @@ messages:
 | `reports.enabled` | `true` | Enables player reports. Uses the embedded Flashback replay engine; no separate server plugin is required. |
 | `reports.cooldown-seconds` | `60` | Minimum time between reports submitted by the same player. |
 | `reports.max-reason-length` | `200` | Maximum report reason length in characters. |
-| `reports.clip-window-seconds` | `60` | Rolling replay keyframe interval in seconds; default 60, and saved clips may be up to twice as long. Restart required after changes. |
+| `reports.clip-window-seconds` | `60` | Rolling replay keyframe interval in seconds (1–600). Restart required after changes. |
+| `reports.max-buffer-megabytes-per-player` | `64` | Upper bound for one player's rolling replay packet buffer (2–1024 MB). At the limit a new keyframe segment starts early, keeping memory bounded at the cost of shorter clips. |
+| `reports.replay-retention-days` | `0` | Deletes replay files for resolved, dismissed and failed reports after this many days (0 = never, maximum 3650). Open reports are never deleted. |
 | `privacy.hmac-key-path` | empty | Optional absolute path for the HMAC secret. Empty uses `plugins/ThatsABan/ip-hmac.key`. |
 | `THATSABAN_HMAC_KEY_PATH` | unset | Environment variable overriding `privacy.hmac-key-path`. Use an absolute path to store the key outside the plugin folder. |
 | `privacy.audit-logging` | `false` | Logs successful `/offend` actions with actor and target UUIDs only; no player names or IP addresses. |
