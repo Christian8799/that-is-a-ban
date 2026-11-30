@@ -203,6 +203,8 @@ public final class ClipManager implements Listener, ClipService {
     private void release(Player player, Armed a) {
         try {
             PacketCapture.ejectRaw(player, a.sink());
+        } catch (RuntimeException ignored) {
+            // The player connection may already have been torn down.
         } finally {
             a.clock().stop();
         }
