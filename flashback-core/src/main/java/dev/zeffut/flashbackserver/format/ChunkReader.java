@@ -10,6 +10,7 @@ import java.util.List;
 /** Structural validator for the Flashback chunk format written by {@link ChunkWriter}. */
 public final class ChunkReader {
     private static final int MAX_IDENTIFIER_BYTES = 1024;
+    private static final int MAX_REGISTRY_ENTRIES = 65_536;
     private static final int MAX_ACTION_PAYLOAD_BYTES = 256 * 1024 * 1024;
 
     private ChunkReader() {}
@@ -27,7 +28,7 @@ public final class ChunkReader {
         }
 
         int count = VarCodec.readVarInt(in);
-        if (count < 0 || count > in.available()) {
+        if (count < 0 || count > MAX_REGISTRY_ENTRIES || count > in.available()) {
             throw new IOException("Invalid action registry count: " + count);
         }
         List<String> registry = new ArrayList<>(count);
