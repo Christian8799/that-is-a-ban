@@ -24,9 +24,14 @@ reports:
   cooldown-seconds: 60
   max-reason-length: 200
   clip-window-seconds: 60
+  max-buffer-megabytes-per-player: 64
+  replay-retention-days: 0
 ```
 
-A report is accepted only after the target has a complete 60-second buffer. Because the recorder rotates keyframes in two segments, a saved replay contains at least 60 seconds and can be up to approximately 120 seconds depending on when the report is submitted. The configured value is clamped to 60–120 seconds. Restart the server after changing it.
+A report is accepted once packet capture is installed and the target has an initial world-state keyframe. The replay then contains the recorded frames available at report time. The keyframe interval is clamped to 1–600 seconds. Restart the server after changing it.
+
+- `max-buffer-megabytes-per-player`: Per-player packet-memory limit (2–1024 MB, default 64). When reached, the recorder starts a new keyframe segment early; clips can be shorter than the configured interval, but memory remains bounded.
+- `replay-retention-days`: Deletes replay files for resolved, dismissed and failed reports after this many days (default `0` = never, maximum 3650). Open and capturing reports are never deleted.
 
 The packet capture handler runs on the player's Netty connection and forwards data into a bounded, thread-safe in-memory buffer. Replay serialization and file writing run asynchronously. Entity movement is recorded through the version-specific adapter as Flashback `move_entities` actions.
 
@@ -36,7 +41,7 @@ The packet capture handler runs on the player's Netty connection and forwards da
 /report <Spieler> <Grund>
 ```
 
-The target must be online and have a complete buffer. A player cannot report themselves. The reason is limited by `reports.max-reason-length` (default 200 characters). Each reporter has a cooldown (default 60 seconds).
+The target must be online, packet capture must be installed, and an initial keyframe must be available. A player cannot report themselves. The reason is limited by `reports.max-reason-length` (default 200 characters). Each reporter has a cooldown (default 60 seconds).
 
 ## Staff commands
 
@@ -60,7 +65,7 @@ The replay path in `/reports view` is clickable to copy. Download the `.flashbac
 
 Report metadata is stored in `plugins/ThatsABan/reports.yml`; replay files are stored under `plugins/ThatsABan/reports/`. Metadata includes reporter and target UUIDs/names, the reason, timestamp, status and replay path. Replays contain captured gameplay packets and may include player-visible chat or other in-game content.
 
-Restrict access to the report directory and backups to trusted staff. Define a retention and deletion policy for your server. The embedded Flashback engine does not send telemetry or upload clips anywhere; files remain on the server until an administrator removes them.
+Restrict access to the report directory and backups to trusted staff. Replay retention can be configured with `reports.replay-retention-days`; `0` keeps files indefinitely. The embedded Flashback engine does not send telemetry or upload clips anywhere.
 
 ## Attribution and license
 
