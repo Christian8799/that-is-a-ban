@@ -32,6 +32,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 
 /** Owns player report metadata and the rolling replay buffers used for evidence clips. */
@@ -81,6 +86,7 @@ final class ReportManager implements Listener {
     private boolean storageWriteBlocked;
     private boolean permissionWarningLogged;
     private final Map<UUID, Long> cooldowns = new HashMap<>();
+    private final Map<String, CompletableFuture<Path>> pendingSaves = new ConcurrentHashMap<>();
 
     ReportManager(ThatsABan plugin, ClipManager clips) {
         this.plugin = plugin;
@@ -90,6 +96,7 @@ final class ReportManager implements Listener {
     }
 
     void initialize() {
+        scheduleReplayRetention();
         if (!plugin.getConfig().getBoolean("reports.enabled", true)) {
             plugin.getLogger().info("Player reports are disabled in config.yml.");
             return;
@@ -201,34 +208,15 @@ final class ReportManager implements Listener {
                 .toAbsolutePath().normalize();
         try {
             Files.createDirectories(output.getParent());
-            clips.saveClip(target, output).whenComplete((path, error) -> {
-                if (!plugin.isEnabled()) return;
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    ReportEntry current = reports.get(reportId);
-                    if (current == null) return;
-                    if (error != null || path == null) {
-                        current.status = Status.FAILED;
-                        if (error == null) {
-                            plugin.getLogger().warning("Replay for report " + reportId
-                                    + " could not be saved: the embedded replay engine returned no replay path.");
-                        } else {
-                            plugin.getLogger().log(Level.WARNING,
-                                    "Replay for report " + reportId + " could not be saved: "
-                                            + rootMessage(error), error);
-                        }
-                        reporter.sendMessage(Component.text("Report #" + reportId
-                                + " was created, but the replay could not be saved. Please notify the staff team.",
-                                NamedTextColor.RED));
-                        notifyStaff(current);
-                    } else {
-                        current.status = Status.OPEN;
-                        current.replayPath = path.toString();
-                        reporter.sendMessage(Component.text("Report #" + reportId
-                                + " was created. The staff team has been notified.", NamedTextColor.GREEN));
-                        notifyStaff(current);
-                    }
-                    save();
-                });
+            CompletableFuture<Path> pending = clips.saveClip(target, output);
+            pendingSaves.put(reportId, pending);
+            pending.whenComplete((path, error) -> {
+                try {
+                    plugin.getServer().getScheduler().runTask(plugin,
+                            () -> finishReport(reportId, reporter, path, error));
+                } catch (RuntimeException ignored) {
+                    // During shutdown, shutdown() waits for this future and applies its result.
+                }
             });
         } catch (RuntimeException | IOException ex) {
             entry.status = Status.FAILED;
@@ -243,6 +231,123 @@ final class ReportManager implements Listener {
 
         reporter.sendMessage(Component.text("Creating report…", NamedTextColor.YELLOW));
         return true;
+    }
+
+    private void finishReport(String reportId, Player reporter, Path path, Throwable error) {
+        pendingSaves.remove(reportId);
+        ReportEntry current = applyResult(reportId, path, error);
+        if (current == null) return;
+        if (current.status == Status.FAILED) {
+            if (reporter.isOnline()) reporter.sendMessage(Component.text("Report #" + reportId
+                    + " was created, but the replay could not be saved. Please notify the staff team.",
+                    NamedTextColor.RED));
+        } else if (reporter.isOnline()) {
+            reporter.sendMessage(Component.text("Report #" + reportId
+                    + " was created. The staff team has been notified.", NamedTextColor.GREEN));
+        }
+        notifyStaff(current);
+        save();
+    }
+
+    private ReportEntry applyResult(String reportId, Path path, Throwable error) {
+        ReportEntry current = reports.get(reportId);
+        if (current == null || current.status != Status.CAPTURING) return null;
+        if (error != null || path == null) {
+            current.status = Status.FAILED;
+            if (error == null) {
+                plugin.getLogger().warning("Replay for report " + reportId
+                        + " could not be saved: the embedded replay engine returned no replay path.");
+            } else {
+                plugin.getLogger().log(Level.WARNING,
+                        "Replay for report " + reportId + " could not be saved: " + rootMessage(error), error);
+            }
+        } else {
+            current.status = Status.OPEN;
+            current.replayPath = path.toString();
+        }
+        return current;
+    }
+
+    private void awaitPendingSaves() {
+        if (pendingSaves.isEmpty()) return;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        for (Map.Entry<String, CompletableFuture<Path>> pending : Map.copyOf(pendingSaves).entrySet()) {
+            Path path = null;
+            Throwable error = null;
+            try {
+                long remaining = Math.max(1L, deadline - System.nanoTime());
+                path = pending.getValue().get(remaining, TimeUnit.NANOSECONDS);
+            } catch (ExecutionException ex) {
+                error = ex.getCause() != null ? ex.getCause() : ex;
+            } catch (TimeoutException ex) {
+                plugin.getLogger().warning("Replay for report " + pending.getKey()
+                        + " was still being written at shutdown; it remains marked as capturing.");
+                continue;
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (RuntimeException ex) {
+                error = ex;
+            }
+            applyResult(pending.getKey(), path, error);
+            pendingSaves.remove(pending.getKey());
+        }
+    }
+
+    private int retentionDays() {
+        return Math.max(0, Math.min(3650,
+                plugin.getConfig().getInt("reports.replay-retention-days", 0)));
+    }
+
+    private void scheduleReplayRetention() {
+        if (retentionDays() <= 0) return;
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::purgeExpiredReplays,
+                20L * 30, 20L * 60 * 60 * 6);
+    }
+
+    void purgeExpiredReplays() {
+        int days = retentionDays();
+        if (days <= 0) return;
+        try {
+            long cutoff = System.currentTimeMillis() - days * 86_400_000L;
+            Path directory = plugin.getDataFolder().toPath().resolve("reports").toAbsolutePath().normalize();
+            int deleted = 0;
+            boolean changed = false;
+            for (ReportEntry entry : List.copyOf(reports.values())) {
+                if (entry.status == Status.OPEN || entry.status == Status.CAPTURING
+                        || entry.createdAt >= cutoff) continue;
+                try {
+                    if (entry.replayPath != null) {
+                        Path file = Path.of(entry.replayPath).toAbsolutePath().normalize();
+                        if (file.startsWith(directory)) {
+                            if (Files.deleteIfExists(file)) deleted++;
+                            entry.replayPath = null;
+                            changed = true;
+                        }
+                    }
+                    deleted += deleteInvalidLeftovers(directory, entry.id);
+                } catch (IOException | RuntimeException ex) {
+                    plugin.getLogger().warning("Could not delete expired replay for report "
+                            + entry.id + ": " + ex.getClass().getSimpleName());
+                }
+            }
+            if (changed) save();
+            if (deleted > 0) {
+                plugin.getLogger().info("Deleted " + deleted + " expired replay file(s) after "
+                        + days + " day(s).");
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Replay retention run failed: " + ex.getClass().getSimpleName());
+        }
+    }
+
+    private int deleteInvalidLeftovers(Path directory, String reportId) throws IOException {
+        if (!Files.isDirectory(directory)) return 0;
+        int deleted = 0;
+        try (var files = Files.newDirectoryStream(directory, reportId + "-*.flashback.invalid")) {
+            for (Path file : files) if (Files.deleteIfExists(file)) deleted++;
+        }
+        return deleted;
     }
 
     private void notifyStaff(ReportEntry entry) {
@@ -283,6 +388,7 @@ final class ReportManager implements Listener {
     }
 
     void shutdown() {
+        awaitPendingSaves();
         save();
     }
 
