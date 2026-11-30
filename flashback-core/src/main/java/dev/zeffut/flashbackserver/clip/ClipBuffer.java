@@ -28,7 +28,12 @@ public final class ClipBuffer {
     /** Immutable description of one rolling window: keyframe + completed tick frames. */
     private record Segment(List<ReplayAction> keyframe, Deque<List<ReplayAction>> frames) {}
 
+    public static final long DEFAULT_MAX_SEGMENT_BYTES = 32L * 1024 * 1024;
+    private static final long MIN_SEGMENT_BYTES = 1024L * 1024;
+    private static final int MAX_WINDOW_SECONDS = 3600;
+
     private final int windowTicks;
+    private final long maxSegmentBytes;
 
     /** At most 2 segments, oldest first. */
     private final Deque<Segment> segments = new ArrayDeque<>(2);
@@ -38,6 +43,7 @@ public final class ClipBuffer {
 
     /** Ticks committed to the current (newest) segment since its keyframe was set. */
     private int ticksInCurrentSegment = 0;
+    private long bytesInCurrentSegment = 0;
 
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -45,7 +51,16 @@ public final class ClipBuffer {
 
     /** @param windowSeconds clip length in seconds (×20 ticks/second). */
     public ClipBuffer(int windowSeconds) {
-        this.windowTicks = Math.max(1, windowSeconds) * 20;
+        this(windowSeconds, DEFAULT_MAX_SEGMENT_BYTES);
+    }
+
+    /**
+     * @param windowSeconds clip length in seconds, clamped to 1..3600
+     * @param maxSegmentBytes maximum packet payload bytes retained in one keyframe segment
+     */
+    public ClipBuffer(int windowSeconds, long maxSegmentBytes) {
+        this.windowTicks = Math.min(MAX_WINDOW_SECONDS, Math.max(1, windowSeconds)) * 20;
+        this.maxSegmentBytes = Math.max(MIN_SEGMENT_BYTES, maxSegmentBytes);
     }
 
     /** Package-private: construct with an explicit tick window (tests). */
@@ -56,6 +71,7 @@ public final class ClipBuffer {
     /** Private constructor used by {@link #ofTicks}. The boolean param just disambiguates. */
     private ClipBuffer(int windowTicks, @SuppressWarnings("unused") boolean raw) {
         this.windowTicks = Math.max(1, windowTicks);
+        this.maxSegmentBytes = DEFAULT_MAX_SEGMENT_BYTES;
     }
 
     // ── Mutation (Netty / region thread) ─────────────────────────────────────
@@ -69,6 +85,7 @@ public final class ClipBuffer {
         try {
             if (segments.isEmpty()) return; // no keyframe yet — ignore
             current.add(new ReplayAction(GAME_PACKET_ACTION, idAndPayload));
+            bytesInCurrentSegment += idAndPayload.length;
         } finally { lock.unlock(); }
     }
 
@@ -76,13 +93,21 @@ public final class ClipBuffer {
      * Finalises the in-progress frame and appends it to the current segment.
      * No-op if no keyframe has been set yet.
      */
-    public void onTick() {
+    public boolean onTick() {
         lock.lock();
         try {
-            if (segments.isEmpty()) return; // no keyframe yet — ignore
+            if (segments.isEmpty()) return false; // no keyframe yet — ignore
             segments.peekLast().frames().addLast(current);
             current = new ArrayList<>();
             ticksInCurrentSegment++;
+            if (ticksInCurrentSegment >= windowTicks * 2L
+                    || bytesInCurrentSegment >= maxSegmentBytes * 2L) {
+                segments.clear();
+                ticksInCurrentSegment = 0;
+                bytesInCurrentSegment = 0;
+                return true;
+            }
+            return false;
         } finally { lock.unlock(); }
     }
 
@@ -92,6 +117,7 @@ public final class ClipBuffer {
         try {
             if (segments.isEmpty()) return;
             current.add(action);
+            bytesInCurrentSegment += action.payload().length;
         } finally { lock.unlock(); }
     }
 
@@ -105,7 +131,8 @@ public final class ClipBuffer {
     public boolean needsKeyframe() {
         lock.lock();
         try {
-            return segments.isEmpty() || ticksInCurrentSegment >= windowTicks;
+            return segments.isEmpty() || ticksInCurrentSegment >= windowTicks
+                    || bytesInCurrentSegment >= maxSegmentBytes;
         } finally { lock.unlock(); }
     }
 
@@ -123,7 +150,15 @@ public final class ClipBuffer {
             segments.addLast(new Segment(List.copyOf(dynamicKeyframe), new ArrayDeque<>()));
             current = new ArrayList<>();
             ticksInCurrentSegment = 0;
+            bytesInCurrentSegment = 0;
         } finally { lock.unlock(); }
+    }
+
+    /** Returns true once at least one keyframe segment exists. */
+    public boolean hasKeyframe() {
+        lock.lock();
+        try { return !segments.isEmpty(); }
+        finally { lock.unlock(); }
     }
 
     // ── Clip read-out (command thread) ───────────────────────────────────────
