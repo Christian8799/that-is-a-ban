@@ -127,6 +127,8 @@ reports:
   cooldown-seconds: 60
   max-reason-length: 200
   clip-window-seconds: 60
+  max-buffer-megabytes-per-player: 64
+  replay-retention-days: 0
 
 privacy:
   # Optionaler absoluter Pfad außerhalb des Plugin-Ordners; leer = plugins/ThatsABan/ip-hmac.key.
