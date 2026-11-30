@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.zip.*;
 
 public final class FlashbackContainer {
+    private static final long MAX_ENTRY_BYTES = 256L * 1024 * 1024;
 
     public static Writer create(Path file) throws IOException {
         return new Writer(file);
@@ -66,7 +67,24 @@ public final class FlashbackContainer {
         private byte[] read(String name) throws IOException {
             ZipEntry entry = zip.getEntry(name);
             if (entry == null) throw new IOException("Missing entry: " + name);
-            try (InputStream in = zip.getInputStream(entry)) { return in.readAllBytes(); }
+            long declaredSize = entry.getSize();
+            if (declaredSize < 0 || declaredSize > MAX_ENTRY_BYTES) {
+                throw new IOException("Invalid or oversized ZIP entry '" + name + "': " + declaredSize);
+            }
+            try (InputStream in = zip.getInputStream(entry);
+                 ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.min(declaredSize, 8192L))) {
+                byte[] buffer = new byte[8192];
+                long total = 0;
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    total += read;
+                    if (total > MAX_ENTRY_BYTES) {
+                        throw new IOException("ZIP entry exceeds the " + MAX_ENTRY_BYTES + " byte limit: " + name);
+                    }
+                    out.write(buffer, 0, read);
+                }
+                return out.toByteArray();
+            }
         }
 
         @Override public void close() throws IOException { zip.close(); }
