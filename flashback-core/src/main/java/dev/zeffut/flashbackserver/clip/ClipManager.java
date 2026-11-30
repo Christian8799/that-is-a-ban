@@ -46,6 +46,7 @@ public final class ClipManager implements Listener, ClipService {
             AtomicBoolean snapshotBuilding,
             AtomicInteger snapshotFailures,
             AtomicInteger retryDelayTicks,
+            AtomicBoolean captureInstalled,
             VersionAdapter adapter,
             EntityPositionTracker positions) {}
 
@@ -72,7 +73,7 @@ public final class ClipManager implements Listener, ClipService {
             if (packet.rawBytes() != null) buffer.onPacket(packet.rawBytes());
         };
         Armed entry = new Armed(buffer, clock, sink, new AtomicReference<>(null),
-                new AtomicBoolean(true), new AtomicInteger(0), new AtomicInteger(0), adapter, positions);
+                new AtomicBoolean(true), new AtomicInteger(0), new AtomicInteger(0), new AtomicBoolean(false), adapter, positions);
         if (armed.putIfAbsent(id, entry) != null) return false;
 
         try {
@@ -84,9 +85,11 @@ public final class ClipManager implements Listener, ClipService {
             }
             clock.start(() -> onTick(player, entry));
             installed.whenComplete((ok, error) -> {
-                if (error != null && armed.remove(id, entry)) {
-                    clock.stop();
+                if (error != null) {
+                    if (armed.remove(id, entry)) clock.stop();
                     warnCaptureFailed(player, installed);
+                } else {
+                    entry.captureInstalled().set(true);
                 }
             });
             scheduleSnapshot(player, entry);
@@ -210,10 +213,11 @@ public final class ClipManager implements Listener, ClipService {
 
     public int windowSeconds() { return windowSeconds; }
 
-    /** Returns true only after a complete configured evidence window has been buffered. */
+    /** Returns true once packet capture is installed and the first keyframe is available. */
     public boolean isReady(Player player) {
         Armed entry = armed.get(player.getUniqueId());
         return entry != null
+                && entry.captureInstalled().get()
                 && entry.cachedConfig().get() != null
                 && entry.buffer().hasKeyframe();
     }
@@ -251,7 +255,7 @@ public final class ClipManager implements Listener, ClipService {
     public CompletableFuture<Path> saveClip(Player player, Path outputFile) {
         Armed a = armed.get(player.getUniqueId());
         CompletableFuture<Path> future = new CompletableFuture<>();
-        if (a == null) { future.complete(null); return future; }
+        if (a == null || !a.captureInstalled().get()) { future.complete(null); return future; }
 
         List<ReplayAction> config = a.cachedConfig().get();
         if (config == null) {
