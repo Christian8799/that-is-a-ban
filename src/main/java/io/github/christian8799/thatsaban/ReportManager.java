@@ -300,7 +300,7 @@ final class ReportManager implements Listener {
     }
 
     private void scheduleReplayRetention() {
-        if (retentionDays() <= 0) return;
+        // Always schedule: an operator may enable retention later through a config reload.
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::purgeExpiredReplays,
                 20L * 30, 20L * 60 * 60 * 6);
     }
