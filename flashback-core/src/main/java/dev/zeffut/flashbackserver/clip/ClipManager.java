@@ -215,13 +215,13 @@ public final class ClipManager implements Listener, ClipService {
 
     public int windowSeconds() { return windowSeconds; }
 
-    /** Returns true once packet capture is installed and the first keyframe is available. */
+    /** Returns true only after capture is installed and the configured evidence window is buffered. */
     public boolean isReady(Player player) {
         Armed entry = armed.get(player.getUniqueId());
         return entry != null
                 && entry.captureInstalled().get()
                 && entry.cachedConfig().get() != null
-                && entry.buffer().hasKeyframe();
+                && entry.buffer().clipTickCount() >= windowSeconds * 20;
     }
 
     /**
