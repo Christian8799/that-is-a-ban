@@ -293,7 +293,18 @@ public final class ClipManager implements Listener, ClipService {
             PlatformScheduler.async(plugin, () -> {
                 try {
                     ReplayFiles.write(out, name, protocolVersion, dataVersion, snapshot, stream, ticks);
-                    plugin.getLogger().info("Saved clip: " + out);
+                    try {
+                        ReplayFiles.validate(out);
+                    } catch (Throwable invalid) {
+                        Path quarantined = out.resolveSibling(out.getFileName() + ".invalid");
+                        try {
+                            Files.move(out, quarantined, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        } catch (java.io.IOException moveFailure) {
+                            invalid.addSuppressed(moveFailure);
+                        }
+                        throw invalid;
+                    }
+                    plugin.getLogger().info("Saved and structurally validated clip: " + out);
                     future.complete(out);
                 } catch (Throwable e) {
                     if (outputFile == null) {
