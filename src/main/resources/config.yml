@@ -1,5 +1,5 @@
 # that-s-a-ban configuration
-config-version: 5
+config-version: 7
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -15,9 +15,12 @@ reports:
   enabled: true
   cooldown-seconds: 60
   max-reason-length: 200
-  # FlashbackServer clips.window-seconds must be at least this value.
-  # FlashbackServer retains two keyframe segments, so the saved clip may be longer.
-  minimum-clip-window-seconds: 60
+  # Rolling replay keyframe interval (1–600 seconds).
+  clip-window-seconds: 60
+  # Maximum rolling packet buffer memory per player (2–1024 MB).
+  max-buffer-megabytes-per-player: 64
+  # Delete replay files for closed/failed reports after this many days; 0 disables cleanup.
+  replay-retention-days: 0
 
 privacy:
   # Optional absolute path outside the plugin directory; empty = plugins/ThatsABan/ip-hmac.key.

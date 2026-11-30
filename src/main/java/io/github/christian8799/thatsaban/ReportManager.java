@@ -1,5 +1,8 @@
 package io.github.christian8799.thatsaban;
 
+import dev.zeffut.flashbackserver.clip.ClipManager;
+import dev.zeffut.flashbackserver.version.VersionAdapters;
+
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -11,7 +14,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.io.File;
 import java.io.IOException;
@@ -30,7 +32,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 
 /** Owns player report metadata and the rolling replay buffers used for evidence clips. */
@@ -73,15 +79,16 @@ final class ReportManager implements Listener {
     }
 
     private final ThatsABan plugin;
-    private final FlashbackClipIntegration clips;
+    private final ClipManager clips;
+    private boolean clipCaptureAvailable;
     private final File storageFile;
     private final Map<String, ReportEntry> reports = new LinkedHashMap<>();
     private boolean storageWriteBlocked;
     private boolean permissionWarningLogged;
     private final Map<UUID, Long> cooldowns = new HashMap<>();
-    private final java.util.Set<UUID> armedByThisPlugin = new java.util.HashSet<>();
+    private final Map<String, CompletableFuture<Path>> pendingSaves = new ConcurrentHashMap<>();
 
-    ReportManager(ThatsABan plugin, FlashbackClipIntegration clips) {
+    ReportManager(ThatsABan plugin, ClipManager clips) {
         this.plugin = plugin;
         this.clips = clips;
         this.storageFile = new File(plugin.getDataFolder(), "reports.yml");
@@ -89,28 +96,25 @@ final class ReportManager implements Listener {
     }
 
     void initialize() {
+        scheduleReplayRetention();
         if (!plugin.getConfig().getBoolean("reports.enabled", true)) {
             plugin.getLogger().info("Player reports are disabled in config.yml.");
             return;
         }
-        if (!clips.isAvailable()) {
-            plugin.getLogger().warning("Player reports disabled: FlashbackServer is missing or its clip API is unavailable.");
-            return;
-        }
 
-        int configuredWindow = clips.configuredWindowSeconds();
-        int requiredWindow = Math.max(1,
-                plugin.getConfig().getInt("reports.minimum-clip-window-seconds", 60));
-        if (configuredWindow < requiredWindow) {
-            plugin.getLogger().warning("FlashbackServer clips.window-seconds is " + configuredWindow
-                    + "; for at least " + requiredWindow + " seconds of report replay, set "
-                    + "clips.window-seconds in plugins/FlashbackServer/config.yml accordingly.");
+        try {
+            VersionAdapters.current();
+            clipCaptureAvailable = true;
+        } catch (RuntimeException | LinkageError ex) {
+            plugin.getLogger().warning("Report replay capture is unavailable; reports remain disabled. Cause: "
+                    + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            return;
         }
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             plugin.getServer().getScheduler().runTaskLater(plugin, () -> armIfNeeded(player), 1L);
         }
-        plugin.getLogger().info("Report system initialized; FlashbackServer rolling clips will be enabled when players join.");
+        plugin.getLogger().info("Report system initialized with embedded " + clips.windowSeconds() + "-second Flashback replay buffers.");
     }
 
     @EventHandler
@@ -120,22 +124,14 @@ final class ReportManager implements Listener {
                 () -> armIfNeeded(event.getPlayer()), 1L);
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        armedByThisPlugin.remove(event.getPlayer().getUniqueId());
-        // FlashbackServer also removes its own rolling buffer on quit.
-    }
-
     private void armIfNeeded(Player player) {
-        if (!player.isOnline() || !clips.isAvailable()) return;
+        if (!player.isOnline() || !clipCaptureAvailable) return;
         try {
             if (clips.isArmed(player)) return;
-            if (clips.arm(player)) {
-                armedByThisPlugin.add(player.getUniqueId());
-            } else if (!clips.isArmed(player)) {
-                plugin.getLogger().warning("Could not enable report clip buffer for " + player.getName() + " .");
+            if (!clips.arm(player)) {
+                plugin.getLogger().warning("Could not enable report clip buffer for " + player.getName() + ".");
             }
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             plugin.getLogger().warning("Report clip buffer for " + player.getName()
                     + " failed: " + ex.getClass().getSimpleName());
         }
@@ -151,7 +147,7 @@ final class ReportManager implements Listener {
             reporter.sendMessage(Component.text("The report system is disabled.", NamedTextColor.RED));
             return false;
         }
-        if (!clips.isAvailable()) {
+        if (!clipCaptureAvailable) {
             reporter.sendMessage(Component.text("Reports are currently unavailable.", NamedTextColor.RED));
             return false;
         }
@@ -168,20 +164,13 @@ final class ReportManager implements Listener {
             return false;
         }
 
-        int minimumWindow = Math.max(1,
-                plugin.getConfig().getInt("reports.minimum-clip-window-seconds", 60));
-        if (clips.configuredWindowSeconds() < minimumWindow) {
-            reporter.sendMessage(Component.text("The replay system is not configured correctly yet. Please notify the staff team.",
-                    NamedTextColor.RED));
-            return false;
-        }
         try {
-            if (!clips.isArmed(target)) {
-                reporter.sendMessage(Component.text("No replay buffer is ready for this player yet. Please try again later.",
+            if (!clips.isArmed(target) || !clips.isReady(target)) {
+                reporter.sendMessage(Component.text("The replay buffer has not collected " + clips.windowSeconds() + " seconds yet. Please try again later.",
                         NamedTextColor.RED));
                 return false;
             }
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             reporter.sendMessage(Component.text("The replay system is currently unavailable.", NamedTextColor.RED));
             return false;
         }
@@ -215,37 +204,19 @@ final class ReportManager implements Listener {
         cooldowns.put(reporter.getUniqueId(), now);
 
         Path output = plugin.getDataFolder().toPath().resolve("reports")
-                .resolve(reportId + "-" + safeFileName(target.getName()) + ".flashback");
+                .resolve(reportId + "-" + safeFileName(target.getName()) + ".flashback")
+                .toAbsolutePath().normalize();
         try {
             Files.createDirectories(output.getParent());
-            clips.saveClip(target, output).whenComplete((path, error) -> {
-                if (!plugin.isEnabled()) return;
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    ReportEntry current = reports.get(reportId);
-                    if (current == null) return;
-                    if (error != null || path == null) {
-                        current.status = Status.FAILED;
-                        if (error == null) {
-                            plugin.getLogger().warning("Replay for report " + reportId
-                                    + " could not be saved: FlashbackServer returned no replay path.");
-                        } else {
-                            plugin.getLogger().log(Level.WARNING,
-                                    "Replay for report " + reportId + " could not be saved: "
-                                            + rootMessage(error), error);
-                        }
-                        reporter.sendMessage(Component.text("Report #" + reportId
-                                + " was created, but the replay could not be saved. Please notify the staff team.",
-                                NamedTextColor.RED));
-                        notifyStaff(current);
-                    } else {
-                        current.status = Status.OPEN;
-                        current.replayPath = path.toString();
-                        reporter.sendMessage(Component.text("Report #" + reportId
-                                + " was created. The staff team has been notified.", NamedTextColor.GREEN));
-                        notifyStaff(current);
-                    }
-                    save();
-                });
+            CompletableFuture<Path> pending = clips.saveClip(target, output);
+            pendingSaves.put(reportId, pending);
+            pending.whenComplete((path, error) -> {
+                try {
+                    plugin.getServer().getScheduler().runTask(plugin,
+                            () -> finishReport(reportId, reporter, path, error));
+                } catch (RuntimeException ignored) {
+                    // During shutdown, shutdown() waits for this future and applies its result.
+                }
             });
         } catch (RuntimeException | IOException ex) {
             entry.status = Status.FAILED;
@@ -260,6 +231,123 @@ final class ReportManager implements Listener {
 
         reporter.sendMessage(Component.text("Creating report…", NamedTextColor.YELLOW));
         return true;
+    }
+
+    private void finishReport(String reportId, Player reporter, Path path, Throwable error) {
+        pendingSaves.remove(reportId);
+        ReportEntry current = applyResult(reportId, path, error);
+        if (current == null) return;
+        if (current.status == Status.FAILED) {
+            if (reporter.isOnline()) reporter.sendMessage(Component.text("Report #" + reportId
+                    + " was created, but the replay could not be saved. Please notify the staff team.",
+                    NamedTextColor.RED));
+        } else if (reporter.isOnline()) {
+            reporter.sendMessage(Component.text("Report #" + reportId
+                    + " was created. The staff team has been notified.", NamedTextColor.GREEN));
+        }
+        notifyStaff(current);
+        save();
+    }
+
+    private ReportEntry applyResult(String reportId, Path path, Throwable error) {
+        ReportEntry current = reports.get(reportId);
+        if (current == null || current.status != Status.CAPTURING) return null;
+        if (error != null || path == null) {
+            current.status = Status.FAILED;
+            if (error == null) {
+                plugin.getLogger().warning("Replay for report " + reportId
+                        + " could not be saved: the embedded replay engine returned no replay path.");
+            } else {
+                plugin.getLogger().log(Level.WARNING,
+                        "Replay for report " + reportId + " could not be saved: " + rootMessage(error), error);
+            }
+        } else {
+            current.status = Status.OPEN;
+            current.replayPath = path.toString();
+        }
+        return current;
+    }
+
+    private void awaitPendingSaves() {
+        if (pendingSaves.isEmpty()) return;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        for (Map.Entry<String, CompletableFuture<Path>> pending : Map.copyOf(pendingSaves).entrySet()) {
+            Path path = null;
+            Throwable error = null;
+            try {
+                long remaining = Math.max(1L, deadline - System.nanoTime());
+                path = pending.getValue().get(remaining, TimeUnit.NANOSECONDS);
+            } catch (ExecutionException ex) {
+                error = ex.getCause() != null ? ex.getCause() : ex;
+            } catch (TimeoutException ex) {
+                plugin.getLogger().warning("Replay for report " + pending.getKey()
+                        + " was still being written at shutdown; it remains marked as capturing.");
+                continue;
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (RuntimeException ex) {
+                error = ex;
+            }
+            applyResult(pending.getKey(), path, error);
+            pendingSaves.remove(pending.getKey());
+        }
+    }
+
+    private int retentionDays() {
+        return Math.max(0, Math.min(3650,
+                plugin.getConfig().getInt("reports.replay-retention-days", 0)));
+    }
+
+    private void scheduleReplayRetention() {
+        // Always schedule: an operator may enable retention later through a config reload.
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::purgeExpiredReplays,
+                20L * 30, 20L * 60 * 60 * 6);
+    }
+
+    void purgeExpiredReplays() {
+        int days = retentionDays();
+        if (days <= 0) return;
+        try {
+            long cutoff = System.currentTimeMillis() - days * 86_400_000L;
+            Path directory = plugin.getDataFolder().toPath().resolve("reports").toAbsolutePath().normalize();
+            int deleted = 0;
+            boolean changed = false;
+            for (ReportEntry entry : List.copyOf(reports.values())) {
+                if (entry.status == Status.OPEN || entry.status == Status.CAPTURING
+                        || entry.createdAt >= cutoff) continue;
+                try {
+                    if (entry.replayPath != null) {
+                        Path file = Path.of(entry.replayPath).toAbsolutePath().normalize();
+                        if (file.startsWith(directory)) {
+                            if (Files.deleteIfExists(file)) deleted++;
+                            entry.replayPath = null;
+                            changed = true;
+                        }
+                    }
+                    deleted += deleteInvalidLeftovers(directory, entry.id);
+                } catch (IOException | RuntimeException ex) {
+                    plugin.getLogger().warning("Could not delete expired replay for report "
+                            + entry.id + ": " + ex.getClass().getSimpleName());
+                }
+            }
+            if (changed) save();
+            if (deleted > 0) {
+                plugin.getLogger().info("Deleted " + deleted + " expired replay file(s) after "
+                        + days + " day(s).");
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Replay retention run failed: " + ex.getClass().getSimpleName());
+        }
+    }
+
+    private int deleteInvalidLeftovers(Path directory, String reportId) throws IOException {
+        if (!Files.isDirectory(directory)) return 0;
+        int deleted = 0;
+        try (var files = Files.newDirectoryStream(directory, reportId + "-*.flashback.invalid")) {
+            for (Path file : files) if (Files.deleteIfExists(file)) deleted++;
+        }
+        return deleted;
     }
 
     private void notifyStaff(ReportEntry entry) {
@@ -300,18 +388,7 @@ final class ReportManager implements Listener {
     }
 
     void shutdown() {
-        for (UUID id : List.copyOf(armedByThisPlugin)) {
-            Player player = Bukkit.getPlayer(id);
-            if (player != null && player.isOnline()) {
-                try {
-                    clips.disarm(player);
-                } catch (RuntimeException ex) {
-                    plugin.getLogger().warning("Could not stop report buffer for " + player.getName()
-                            + " during plugin shutdown.");
-                }
-            }
-        }
-        armedByThisPlugin.clear();
+        awaitPendingSaves();
         save();
     }
 
