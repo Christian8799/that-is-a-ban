@@ -247,7 +247,7 @@ jobs:
           curl --fail --location --retry 3 "$PAPER_URL" -o paper.jar
           test -s paper.jar
           printf 'eula=true\n' > eula.txt
-          printf 'online-mode=false\\nserver-port=25565\\n' > server.properties
+          printf 'online-mode=false\nserver-port=25565\n' > server.properties
       - name: Start Paper and verify the embedded 26.3 adapter
         env:
           JAVA25_HOME: ${{ steps.jdk25.outputs.path }}
