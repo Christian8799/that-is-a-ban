@@ -2,6 +2,8 @@ package dev.zeffut.flashbackserver.record;
 
 import dev.zeffut.flashbackserver.format.*;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Path;
 import java.util.List;
@@ -102,12 +104,24 @@ public final class ReplayFiles {
             Chunk c = chunks.get(i);
             meta.chunks.put("c" + i + ".flashback", new ChunkMeta(c.tickCount(), c.forcePlaySnapshot()));
         }
-        try (var writer = FlashbackContainer.create(output)) {
-            writer.writeMetadata(meta);
-            for (int i = 0; i < chunks.size(); i++) {
-                Chunk c = chunks.get(i);
-                writer.writeChunk("c" + i + ".flashback", ChunkWriter.write(c.snapshot(), c.stream()));
+        // Write next to the target and publish only after the ZIP is fully closed.
+        // A crash or serialization failure must never leave a partial .flashback under its final name.
+        Path partial = output.resolveSibling(output.getFileName() + ".part");
+        try {
+            try (var writer = FlashbackContainer.create(partial)) {
+                writer.writeMetadata(meta);
+                for (int i = 0; i < chunks.size(); i++) {
+                    Chunk c = chunks.get(i);
+                    writer.writeChunk("c" + i + ".flashback", ChunkWriter.write(c.snapshot(), c.stream()));
+                }
             }
+            try {
+                Files.move(partial, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(partial, output, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(partial);
         }
     }
 
