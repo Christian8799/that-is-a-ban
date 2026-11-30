@@ -26,12 +26,16 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class ClipManager implements Listener, ClipService {
     private final Plugin plugin;
     private final Path outputDir;
     private final int windowSeconds;
+    private final long maxSegmentBytes;
+    private static final int MAX_CONSECUTIVE_SNAPSHOT_FAILURES = 10;
+    private static final int SNAPSHOT_RETRY_DELAY_TICKS = 20;
     private final ConcurrentHashMap<UUID, Armed> armed = new ConcurrentHashMap<>();
 
     private record Armed(
@@ -39,74 +43,143 @@ public final class ClipManager implements Listener, ClipService {
             TickClock clock,
             PacketSink sink,
             AtomicReference<List<ReplayAction>> cachedConfig,
-            AtomicBoolean keyframeBuilding,
+            AtomicBoolean snapshotBuilding,
+            AtomicInteger snapshotFailures,
+            AtomicInteger retryDelayTicks,
             VersionAdapter adapter,
             EntityPositionTracker positions) {}
 
     public ClipManager(Plugin plugin, Path outputDir, int windowSeconds) {
+        this(plugin, outputDir, windowSeconds, ClipBuffer.DEFAULT_MAX_SEGMENT_BYTES * 2);
+    }
+
+    public ClipManager(Plugin plugin, Path outputDir, int windowSeconds, long maxBufferBytesPerPlayer) {
         this.plugin = plugin;
         this.outputDir = outputDir;
-        this.windowSeconds = windowSeconds;
+        this.windowSeconds = Math.max(1, Math.min(600, windowSeconds));
+        this.maxSegmentBytes = Math.max(1L, maxBufferBytesPerPlayer / 2);
     }
 
     /** Arms a rolling clip buffer for the player. Returns false if already armed. */
     @Override
     public boolean arm(Player player) {
         UUID id = player.getUniqueId();
-        ClipBuffer buffer = new ClipBuffer(windowSeconds);
+        ClipBuffer buffer = new ClipBuffer(windowSeconds, maxSegmentBytes);
         TickClock clock = new TickClock(plugin, player);
-        AtomicReference<List<ReplayAction>> cachedConfig = new AtomicReference<>(null);
-        AtomicBoolean keyframeBuilding = new AtomicBoolean(false);
         VersionAdapter adapter = VersionAdapters.current();
         EntityPositionTracker positions = new EntityPositionTracker();
-
         PacketSink sink = (p, packet) -> {
             if (packet.rawBytes() != null) buffer.onPacket(packet.rawBytes());
         };
+        Armed entry = new Armed(buffer, clock, sink, new AtomicReference<>(null),
+                new AtomicBoolean(true), new AtomicInteger(0), new AtomicInteger(0), adapter, positions);
+        if (armed.putIfAbsent(id, entry) != null) return false;
 
-        // Tick callback: advance buffer clock; when a new keyframe is due, build it on the
-        // player's region thread (guards concurrent builds with keyframeBuilding).
-        Runnable tickCallback = () -> {
+        try {
+            CompletableFuture<Void> installed = PacketCapture.injectRaw(player, sink);
+            if (installed.isCompletedExceptionally()) {
+                armed.remove(id, entry);
+                warnCaptureFailed(player, installed);
+                return false;
+            }
+            clock.start(() -> onTick(player, entry));
+            installed.whenComplete((ok, error) -> {
+                if (error != null && armed.remove(id, entry)) {
+                    clock.stop();
+                    warnCaptureFailed(player, installed);
+                }
+            });
+            scheduleSnapshot(player, entry);
+            return true;
+        } catch (RuntimeException e) {
+            armed.remove(id, entry);
             try {
-                byte[] movement = positions.payload(adapter.dimensionKey(player),
-                        adapter.visibleEntityPositions(player));
+                clock.stop();
+                PacketCapture.ejectRaw(player, sink);
+            } catch (RuntimeException ignored) {
+                // player/channel may already be gone
+            }
+            throw e;
+        }
+    }
+
+    private void warnCaptureFailed(Player player, CompletableFuture<Void> installed) {
+        String reason;
+        try {
+            installed.join();
+            reason = "unknown";
+        } catch (RuntimeException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            reason = cause.getClass().getSimpleName() + ": " + cause.getMessage();
+        }
+        plugin.getLogger().warning("Replay capture could not be started for " + player.getName()
+                + " (" + reason + ").");
+    }
+
+    private void onTick(Player player, Armed a) {
+        try {
+            try {
+                byte[] movement = a.positions().payload(a.adapter().dimensionKey(player),
+                        a.adapter().visibleEntityPositions(player));
                 if (movement != null) {
-                    buffer.onAction(new ReplayAction(EntityPositionTracker.MOVE_ENTITIES_ACTION, movement));
+                    a.buffer().onAction(new ReplayAction(EntityPositionTracker.MOVE_ENTITIES_ACTION, movement));
                 }
             } catch (Exception e) {
                 plugin.getLogger().warning("Entity movement capture failed for " + player.getName()
                         + ": " + e.getClass().getSimpleName());
             }
-            buffer.onTick();
-            if (buffer.needsKeyframe() && keyframeBuilding.compareAndSet(false, true)) {
-                player.getScheduler().run(plugin, t -> {
-                    try {
-                        buffer.setKeyframe(SnapshotBuilder.dynamicActions(player));
-                    } finally {
-                        keyframeBuilding.set(false);
-                    }
-                }, null);
+
+            if (a.buffer().onTick()) {
+                plugin.getLogger().warning("Replay buffer for " + player.getName()
+                        + " exceeded its limits because keyframes could not be refreshed; it was reset.");
             }
-        };
-
-        Armed entry = new Armed(buffer, clock, sink, cachedConfig, keyframeBuilding, adapter, positions);
-        if (armed.putIfAbsent(id, entry) != null) return false; // already armed
-
-        PacketCapture.injectRaw(player, sink);
-        clock.start(tickCallback);
-
-        // Seed config + first keyframe on the player's region thread.
-        player.getScheduler().run(plugin, t -> {
-            try {
-                cachedConfig.set(SnapshotBuilder.configActions(player));
-                buffer.setKeyframe(SnapshotBuilder.dynamicActions(player));
-            } catch (Exception e) {
-                plugin.getLogger().warning("SnapshotBuilder failed for " + player.getName()
-                        + " — clip will have empty snapshot: " + e.getMessage());
+            if (a.retryDelayTicks().get() > 0) {
+                a.retryDelayTicks().decrementAndGet();
+                return;
             }
-        }, null);
+            if ((a.cachedConfig().get() == null || a.buffer().needsKeyframe())
+                    && a.snapshotBuilding().compareAndSet(false, true)) {
+                scheduleSnapshot(player, a);
+            }
+        } catch (Throwable t) {
+            if (t instanceof VirtualMachineError vme) throw vme;
+            plugin.getLogger().warning("Replay tick failed for " + player.getName() + ": "
+                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+    }
 
-        return true;
+    private void scheduleSnapshot(Player player, Armed a) {
+        try {
+            player.getScheduler().run(plugin, task -> buildSnapshot(player, a),
+                    () -> a.snapshotBuilding().set(false));
+        } catch (RuntimeException e) {
+            a.snapshotBuilding().set(false);
+            throw e;
+        }
+    }
+
+    private void buildSnapshot(Player player, Armed a) {
+        try {
+            if (a.cachedConfig().get() == null) {
+                a.cachedConfig().set(SnapshotBuilder.configActions(player));
+            }
+            a.buffer().setKeyframe(SnapshotBuilder.dynamicActions(player));
+            a.snapshotFailures().set(0);
+        } catch (Throwable t) {
+            if (t instanceof VirtualMachineError vme) throw vme;
+            int failures = a.snapshotFailures().incrementAndGet();
+            a.retryDelayTicks().set(SNAPSHOT_RETRY_DELAY_TICKS);
+            plugin.getLogger().warning("Replay snapshot failed for " + player.getName() + " (attempt "
+                    + failures + "/" + MAX_CONSECUTIVE_SNAPSHOT_FAILURES + "): "
+                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+            if (failures >= MAX_CONSECUTIVE_SNAPSHOT_FAILURES) {
+                plugin.getLogger().warning("Disabling replay capture for " + player.getName()
+                        + " after repeated snapshot failures.");
+                disarmEntry(player, a);
+            }
+        } finally {
+            a.snapshotBuilding().set(false);
+        }
     }
 
     /** Disarms (stops buffering). Returns false if not armed. */
@@ -114,9 +187,22 @@ public final class ClipManager implements Listener, ClipService {
     public boolean disarm(Player player) {
         Armed a = armed.remove(player.getUniqueId());
         if (a == null) return false;
-        PacketCapture.ejectRaw(player, a.sink());
-        a.clock().stop();
+        release(player, a);
         return true;
+    }
+
+    private boolean disarmEntry(Player player, Armed a) {
+        if (!armed.remove(player.getUniqueId(), a)) return false;
+        release(player, a);
+        return true;
+    }
+
+    private void release(Player player, Armed a) {
+        try {
+            PacketCapture.ejectRaw(player, a.sink());
+        } finally {
+            a.clock().stop();
+        }
     }
 
     @Override
@@ -129,7 +215,7 @@ public final class ClipManager implements Listener, ClipService {
         Armed entry = armed.get(player.getUniqueId());
         return entry != null
                 && entry.cachedConfig().get() != null
-                && entry.buffer().clipTickCount() >= windowSeconds * 20;
+                && entry.buffer().hasKeyframe();
     }
 
     /**
@@ -180,7 +266,8 @@ public final class ClipManager implements Listener, ClipService {
         ClipBuffer.ClipData clip = a.buffer().captureClip();
         List<ReplayAction> snapshot = new ArrayList<>(config);
         snapshot.addAll(clip.snapshot());
-        if (clip.snapshot().isEmpty() || clip.tickCount() < windowSeconds * 20) {
+        if (clip.snapshot().isEmpty()) {
+            plugin.getLogger().warning("Clip not ready yet for " + player.getName() + " (no keyframe).");
             future.complete(null);
             return future;
         }
@@ -198,20 +285,28 @@ public final class ClipManager implements Listener, ClipService {
             future.completeExceptionally(e);
             return future;
         }
-        PlatformScheduler.async(plugin, () -> {
-            try {
-                ReplayFiles.write(out, name, protocolVersion, dataVersion,
-                    snapshot, stream, ticks);
-                plugin.getLogger().info("Saved clip: " + out);
-                future.complete(out);
-            } catch (Exception e) {
-                if (outputFile == null) {
-                    try { Files.deleteIfExists(out); } catch (java.io.IOException ignored) {}
+        try {
+            PlatformScheduler.async(plugin, () -> {
+                try {
+                    ReplayFiles.write(out, name, protocolVersion, dataVersion, snapshot, stream, ticks);
+                    plugin.getLogger().info("Saved clip: " + out);
+                    future.complete(out);
+                } catch (Throwable e) {
+                    if (outputFile == null) {
+                        try { Files.deleteIfExists(out); } catch (java.io.IOException ignored) {}
+                    }
+                    plugin.getLogger().warning("Failed to write clip: " + e.getClass().getSimpleName()
+                            + ": " + e.getMessage());
+                    future.completeExceptionally(e);
+                    if (e instanceof VirtualMachineError vme) throw vme;
                 }
-                plugin.getLogger().warning("Failed to write clip: " + e.getMessage());
-                future.completeExceptionally(e);
+            });
+        } catch (RuntimeException e) {
+            if (outputFile == null) {
+                try { Files.deleteIfExists(out); } catch (java.io.IOException ignored) {}
             }
-        });
+            future.completeExceptionally(e);
+        }
         return future;
     }
 
