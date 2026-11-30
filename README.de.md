@@ -206,7 +206,9 @@ messages:
 | reports.enabled | true | Aktiviert Spieler-Reports. Die Replay-Engine ist integriert; ein separates Server-Plugin ist nicht erforderlich. |
 | reports.cooldown-seconds | 60 | Mindestwartezeit zwischen Reports desselben Spielers. |
 | reports.max-reason-length | 200 | Maximale Länge des Report-Grunds in Zeichen. |
-| reports.clip-window-seconds | 60 | Keyframe-Intervall des Replay-Puffers in Sekunden; Standard 60, gespeicherte Clips können bis zu doppelt so lang sein. Änderung erfordert Neustart. |
+| reports.clip-window-seconds | 60 | Keyframe-Intervall des Replay-Puffers in Sekunden (1–600). Änderung erfordert Neustart. |
+| reports.max-buffer-megabytes-per-player | 64 | Obergrenze für den Rolling-Replay-Puffer eines Spielers (2–1024 MB). Bei Erreichen beginnt ein neues Keyframe-Segment früher; der Speicher bleibt begrenzt, Clips können kürzer sein. |
+| reports.replay-retention-days | 0 | Löscht Replay-Dateien erledigter, verworfener und fehlgeschlagener Reports nach dieser Anzahl Tage (0 = nie, maximal 3650). Offene Reports werden nie gelöscht. |
 
 Die Marker- und Exempt-Permissions müssen in LuckPerms entsprechend deiner Gruppenstruktur vergeben werden. That'sABan legt keine Anti-Cheat-Regeln für die externen Plugins fest.
 
