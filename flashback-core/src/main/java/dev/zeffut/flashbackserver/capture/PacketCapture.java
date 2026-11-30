@@ -187,10 +187,14 @@ public final class PacketCapture {
         } catch (RuntimeException e) {
             return; // player already gone / channel unavailable
         }
-        channel.eventLoop().execute(() -> {
-            if (channel.pipeline().get(RAW_HANDLER_NAME) != null) {
-                channel.pipeline().remove(RAW_HANDLER_NAME);
-            }
-        });
+        try {
+            channel.eventLoop().execute(() -> {
+                if (channel.pipeline().get(RAW_HANDLER_NAME) != null) {
+                    channel.pipeline().remove(RAW_HANDLER_NAME);
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // The connection's event loop may already be shutting down.
+        }
     }
 }
