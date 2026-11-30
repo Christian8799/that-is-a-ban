@@ -71,10 +71,13 @@ public final class ThatsABan extends JavaPlugin {
 
         registerSpectatorFeature();
 
-        int clipWindowSeconds = Math.max(60,
-                Math.min(120, getConfig().getInt("reports.clip-window-seconds", 60)));
+        int clipWindowSeconds = Math.max(1,
+                Math.min(600, getConfig().getInt("reports.clip-window-seconds", 60)));
+        long maxReplayBufferBytes = Math.max(2L,
+                Math.min(1024L, getConfig().getLong("reports.max-buffer-megabytes-per-player", 64L)))
+                * 1024L * 1024L;
         reportClipManager = new ClipManager(this,
-                getDataFolder().toPath().resolve("reports"), clipWindowSeconds);
+                getDataFolder().toPath().resolve("reports"), clipWindowSeconds, maxReplayBufferBytes);
         getServer().getPluginManager().registerEvents(reportClipManager, this);
         reportManager = new ReportManager(this, reportClipManager);
         getServer().getPluginManager().registerEvents(reportManager, this);
@@ -267,6 +270,15 @@ public final class ThatsABan extends JavaPlugin {
             }
             getConfig().set("reports.minimum-clip-window-seconds", null);
             version = 6;
+        }
+        if (version < 7) {
+            if (!getConfig().contains("reports.max-buffer-megabytes-per-player")) {
+                getConfig().set("reports.max-buffer-megabytes-per-player", 64);
+            }
+            if (!getConfig().contains("reports.replay-retention-days")) {
+                getConfig().set("reports.replay-retention-days", 0);
+            }
+            version = 7;
         }
         setEnglishMessageDefaults();
         setGermanMessageDefaults();
