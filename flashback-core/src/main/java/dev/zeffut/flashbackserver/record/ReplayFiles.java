@@ -88,6 +88,42 @@ public final class ReplayFiles {
      * Writes a multi-chunk .flashback file from the given list of chunks.
      * Chunk 0 typically carries the snapshot and forcePlaySnapshot=true.
      */
+    /**
+     * Validates the ZIP container, metadata, chunk registry and every encoded action record.
+     * This is a structural format check; packet semantics are still verified by the Flashback client.
+     */
+    public static void validate(Path replay) throws java.io.IOException {
+        try (var reader = FlashbackContainer.open(replay)) {
+            FlashbackMeta meta;
+            try {
+                meta = reader.readMetadata();
+            } catch (RuntimeException ex) {
+                throw new java.io.IOException("Invalid Flashback metadata.", ex);
+            }
+            if (meta == null || meta.chunks == null || meta.chunks.isEmpty()) {
+                throw new java.io.IOException("Replay contains no chunk metadata.");
+            }
+            java.util.Set<String> entries = reader.entryNames();
+            int totalTicks = 0;
+            for (var chunk : meta.chunks.entrySet()) {
+                if (!entries.contains(chunk.getKey())) {
+                    throw new java.io.IOException("Replay is missing chunk " + chunk.getKey());
+                }
+                ChunkReader.validate(reader.readChunk(chunk.getKey()));
+                if (chunk.getValue() == null || chunk.getValue().duration < 0) {
+                    throw new java.io.IOException("Invalid duration for chunk " + chunk.getKey());
+                }
+                totalTicks = Math.addExact(totalTicks, chunk.getValue().duration);
+            }
+            if (totalTicks != meta.totalTicks) {
+                throw new java.io.IOException("Replay tick count mismatch: metadata="
+                        + meta.totalTicks + ", chunks=" + totalTicks);
+            }
+        } catch (ArithmeticException ex) {
+            throw new java.io.IOException("Replay tick count overflow.", ex);
+        }
+    }
+
     public static void write(Path output, String playerName, int protocolVersion, int dataVersion,
                              List<Chunk> chunks) throws Exception {
         Path parent = output.getParent();
