@@ -46,9 +46,12 @@ public final class ChunkReader {
         if (snapshotSize < 0 || snapshotSize > in.available()) {
             throw new IOException("Invalid snapshot size: " + snapshotSize);
         }
-        byte[] snapshot = new byte[snapshotSize];
-        in.readFully(snapshot);
-        validateActions(new DataInputStream(new ByteArrayInputStream(snapshot)), registry);
+        int snapshotOffset = bytes.length - in.available();
+        DataInputStream snapshot = new DataInputStream(
+                new ByteArrayInputStream(bytes, snapshotOffset, snapshotSize));
+        validateActions(snapshot, registry);
+        int skipped = in.skipBytes(snapshotSize);
+        if (skipped != snapshotSize) throw new IOException("Truncated snapshot block.");
         validateActions(in, registry);
     }
 
