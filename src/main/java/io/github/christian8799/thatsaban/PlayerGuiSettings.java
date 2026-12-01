@@ -69,7 +69,8 @@ final class PlayerGuiSettings implements Listener {
             try {
                 Class<?> via = Class.forName("com.viaversion.viaversion.api.Via");
                 Object api = via.getMethod("getAPI").invoke(null);
-                Object protocol = api.getClass().getMethod("getPlayerVersion", UUID.class)
+                Class<?> apiType = Class.forName("com.viaversion.viaversion.api.ViaAPI");
+                Object protocol = apiType.getMethod("getPlayerVersion", UUID.class)
                         .invoke(api, player.getUniqueId());
                 if (protocol instanceof Number number) {
                     // Dialogs were introduced in Minecraft 1.21.6 (protocol 771).
@@ -78,6 +79,19 @@ final class PlayerGuiSettings implements Listener {
                 return false;
             } catch (ReflectiveOperationException | LinkageError ex) {
                 plugin.getLogger().fine("Could not determine client protocol through ViaVersion; using V1.");
+                return false;
+            }
+        }
+        // Bedrock clients do not speak the Java Edition dialog protocol.
+        if (plugin.getServer().getPluginManager().isPluginEnabled("floodgate")) {
+            try {
+                Class<?> apiType = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+                Object api = apiType.getMethod("getInstance").invoke(null);
+                Object result = apiType.getMethod("isFloodgatePlayer", UUID.class)
+                        .invoke(api, player.getUniqueId());
+                if (Boolean.TRUE.equals(result)) return false;
+            } catch (ReflectiveOperationException | LinkageError ex) {
+                plugin.getLogger().fine("Could not check Floodgate client type; using V1.");
                 return false;
             }
         }
