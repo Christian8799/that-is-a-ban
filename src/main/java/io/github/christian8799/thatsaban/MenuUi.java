@@ -33,7 +33,6 @@ final class MenuUi {
 
     static ItemStack item(Material material, String name, String... loreLines) {
         ItemStack stack = new ItemStack(material);
-        style(stack.getItemMeta(), name, loreLines);
         ItemMeta meta = stack.getItemMeta();
         style(meta, name, loreLines);
         stack.setItemMeta(meta);
