@@ -271,7 +271,7 @@ final class PlayerReportGui implements Listener {
     // Bedrock: native SimpleForm player picker followed by a native CustomForm text field.
     private void openBedrockPlayers(Player player, int requestedPage) {
         if (!canReport(player)) return;
-        List<Player> online = candidates(player);
+        List<? extends Player> online = candidates(player);
         int pageSize = 6;
         int pages = Math.max(1, (online.size() + pageSize - 1) / pageSize);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
@@ -299,7 +299,7 @@ final class PlayerReportGui implements Listener {
         }
         BedrockForms.showTextInput(plugin, player, "Report " + target.getName(),
                 "Describe what happened. Keep the report factual.",
-                "Report reason", "Enter the reason here...", maxReasonLength(),
+                "Report reason", "Enter the reason here...",
                 reason -> submit(player, targetId, reason));
     }
 
