@@ -2,6 +2,7 @@ package io.github.christian8799.thatsaban;
 
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.action.ActionButton;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
@@ -29,10 +30,10 @@ final class SettingsDialogRenderer implements PlayerGuiRenderer {
                 .base(DialogBase.builder(Component.text("Player Settings"))
                         .canCloseWithEscape(true)
                         .body(java.util.List.of(
-                                io.papermc.paper.registry.data.dialog.DialogBody.plainMessage(
+                                DialogBody.plainMessage(
                                         Component.text("Choose how this player's menus should be displayed.",
                                                 NamedTextColor.GRAY)),
-                                io.papermc.paper.registry.data.dialog.DialogBody.plainMessage(
+                                DialogBody.plainMessage(
                                         Component.text("Selected: " + selected.name(), NamedTextColor.AQUA))
                         ))
                         .build())
