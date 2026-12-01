@@ -16,6 +16,7 @@ public final class ThatsABan extends JavaPlugin {
     private ClipManager reportClipManager;
     private ReplayTransferBridge replayTransferBridge;
     private AccountNetworkMenu accountNetworkMenu;
+    private PlayerGuiSettings playerGuiSettings;
 
     @Override
     public void onEnable() {
@@ -26,6 +27,8 @@ public final class ThatsABan extends JavaPlugin {
         store.load();
         store.startAutosave();
         accountNetworkMenu = new AccountNetworkMenu(this, store);
+        playerGuiSettings = new PlayerGuiSettings(this);
+        registerCommand("playersettings", new PlayerSettingsCommand(playerGuiSettings));
 
         LuckPermsIntegration luckPerms = null;
         if (getServer().getPluginManager().isPluginEnabled("LuckPerms")) {
