@@ -32,5 +32,9 @@ renderer-independent controller. Renderers only present the same available
 actions in their respective UI. Do not duplicate permission checks in
 individual buttons and do not implement V2 by opening an inventory.
 
-Existing menus are migrated incrementally. Until a menu has a V2 renderer,
-it remains on its existing V1 implementation.
+Existing menus are migrated incrementally. The reports overview and report-detail
+workflow already have both renderers: V1 keeps the existing inventory menus,
+while V2 uses actual dialogs. Report actions are routed through the existing
+`/reports` command so its permission checks and persistence remain authoritative.
+The Account Network and Admin Spectator menus remain on V1 until their V2
+renderers are implemented.
