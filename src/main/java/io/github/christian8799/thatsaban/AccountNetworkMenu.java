@@ -1,5 +1,6 @@
 package io.github.christian8799.thatsaban;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -11,7 +12,6 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.time.Instant;
@@ -49,18 +49,19 @@ final class AccountNetworkMenu implements Listener {
         LinkStore.NetworkSnapshot graph = store.network(rootId, depth, 50);
         List<LinkStore.NetworkEntry> entries = graph.accounts();
         MenuHolder holder = new MenuHolder(rootId, depth);
-        Inventory inventory = Bukkit.createInventory(holder, 54, "Account Network");
+        Inventory inventory = Bukkit.createInventory(holder, 54, MenuUi.title("ACCOUNT NETWORK"));
         holder.inventory = inventory;
+        MenuUi.fill(inventory);
 
         boolean showNames = viewer.hasPermission("thatsaban.view-linked-accounts")
                 || viewer.hasPermission("thatsaban.admin");
         String rootName = showNames && store.nameOf(rootId) != null
                 ? store.nameOf(rootId) : rootId.toString();
-        inventory.setItem(4, item(Material.COMPASS, "§b§l" + rootName,
-                "§7Starting account",
+        inventory.setItem(4, MenuUi.item(Material.COMPASS, "§b§l" + rootName,
+                "§7STARTING ACCOUNT",
                 "§7Maximum depth: §f" + depth,
                 "§7Connections: §f" + entries.size() + (graph.truncated() ? "+" : ""),
-                "§8Click a player head to inspect their network."));
+                "§8Select a player head to inspect their network."));
 
         for (int index = 0; index < entries.size(); index++) {
             LinkStore.NetworkEntry entry = entries.get(index);
@@ -76,24 +77,23 @@ final class AccountNetworkMenu implements Listener {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             SkullMeta meta = (SkullMeta) head.getItemMeta();
             meta.setOwningPlayer(offline);
-            meta.setDisplayName((entry.depth() == 1 ? "§a" : "§e") + displayName);
-            meta.setLore(List.of(
+            MenuUi.style(meta, (entry.depth() == 1 ? "§a" : "§e") + displayName,
                     "§7Relation: " + (entry.depth() == 1 ? "§aDirect" : "§eIndirect"),
                     "§7Depth: §f" + entry.depth(),
                     "§7Connected via: §f" + viaName,
                     "§7Shared IP HMACs: §f" + entry.sharedIpCount(),
                     "§7Last seen: §f" + lastSeen,
-                    "§8Click to open this account's network"
-            ));
+                    "§8Select to open this account's network");
             head.setItemMeta(meta);
             inventory.setItem(slot, head);
         }
 
         if (entries.isEmpty()) {
-            inventory.setItem(22, item(Material.BARRIER, "§cNo stored connections",
-                    "§7No connections were found within the retention period."));
+            inventory.setItem(22, MenuUi.item(Material.BARRIER, "§c§lNO CONNECTIONS FOUND",
+                    "§7No linked accounts were found",
+                    "§7within the configured retention period."));
         }
-        inventory.setItem(49, item(Material.BARRIER, "§cClose"));
+        inventory.setItem(49, MenuUi.item(Material.BARRIER, "§cCLOSE"));
         viewer.openInventory(inventory);
     }
 
@@ -126,15 +126,6 @@ final class AccountNetworkMenu implements Listener {
         if (event.getView().getTopInventory().getHolder() instanceof MenuHolder) {
             event.setCancelled(true);
         }
-    }
-
-    private ItemStack item(Material material, String name, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        if (lore.length > 0) meta.setLore(List.of(lore));
-        stack.setItemMeta(meta);
-        return stack;
     }
 
     private static final class MenuHolder implements InventoryHolder {
