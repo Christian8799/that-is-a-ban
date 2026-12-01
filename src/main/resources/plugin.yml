@@ -4,7 +4,7 @@ version: ${version}
 api-version: "1.21.11"
 author: Christian8799
 description: Anti-Cheat-Connector with privacy tools and protected admin spectating
-softdepend: [LuckPerms, ProtocolLib, SuperVanish, GrimAC, CheatDetector, FoxGate, HandShaker, Geyser-Spigot, floodgate]
+softdepend: [LuckPerms, ProtocolLib, ViaVersion, SuperVanish, GrimAC, CheatDetector, FoxGate, HandShaker, Geyser-Spigot, floodgate]
 
 commands:
   offend:
@@ -14,6 +14,9 @@ commands:
   thatsaban:
     description: Privacy data export, account network, Layer 2 removal, and data deletion
     usage: /<command> <reload|info|network|unoffend|forget> [player|UUID] [depth|confirm]
+  playersettings:
+    description: Open personal GUI preferences
+    usage: /playersettings
   adminspec:
     description: Manage protected admin observation
     usage: /<command> <observe|menu|tp|offend|off|permanent> [player] [vanish]
