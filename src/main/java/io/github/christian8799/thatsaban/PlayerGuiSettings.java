@@ -62,8 +62,8 @@ final class PlayerGuiSettings implements Listener {
     private void openBedrockSettings(Player player) {
         GuiVersion selected = settings.guiVersion(player.getUniqueId());
         BedrockForms.show(plugin, player, "Player Settings",
-                "Your Bedrock interface always uses native Bedrock forms.\\nJava GUI preference: "
-                        + selected.name() + "\\nThis preference is used if you later join with Java Edition.",
+                "Your Bedrock interface always uses native Bedrock forms.\nJava GUI preference: "
+                        + selected.name() + "\nThis preference is used if you later join with Java Edition.",
                 java.util.List.of(
                         new BedrockForms.Action("Java GUI: V1 (classic)", () -> select(player, GuiVersion.V1)),
                         new BedrockForms.Action("Java GUI: V2 (dialogs)", () -> select(player, GuiVersion.V2))));

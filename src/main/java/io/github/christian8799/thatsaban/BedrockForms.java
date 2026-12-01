@@ -14,18 +14,19 @@ final class BedrockForms {
     private BedrockForms() {}
 
     record Action(String label, Runnable callback) {}
+    private record ApiHandle(Object instance, Class<?> apiType) {}
 
     static boolean isBedrock(Plugin plugin, Player player) {
-        Object api = api(plugin);
-        if (api == null) return false;
+        ApiHandle handle = api(plugin);
+        if (handle == null) return false;
         try {
             Method check;
             try {
-                check = api.getClass().getMethod("isFloodgatePlayer", UUID.class);
+                check = handle.apiType().getMethod("isFloodgatePlayer", UUID.class);
             } catch (NoSuchMethodException ignored) {
-                check = api.getClass().getMethod("isBedrockPlayer", UUID.class);
+                check = handle.apiType().getMethod("isBedrockPlayer", UUID.class);
             }
-            return Boolean.TRUE.equals(check.invoke(api, player.getUniqueId()));
+            return Boolean.TRUE.equals(check.invoke(handle.instance(), player.getUniqueId()));
         } catch (ReflectiveOperationException | LinkageError ex) {
             plugin.getLogger().fine("Could not detect Bedrock client: " + ex.getClass().getSimpleName());
             return false;
@@ -33,18 +34,19 @@ final class BedrockForms {
     }
 
     static void show(Plugin plugin, Player player, String title, String content, List<Action> actions) {
-        Object api = api(plugin);
-        if (api == null) {
+        ApiHandle handle = api(plugin);
+        if (handle == null) {
             player.sendMessage("Bedrock forms are unavailable. Please contact an administrator.");
             return;
         }
         try {
-            ClassLoader loader = api.getClass().getClassLoader();
+            ClassLoader loader = handle.apiType().getClassLoader();
             Class<?> simpleForm = Class.forName("org.geysermc.cumulus.form.SimpleForm", true, loader);
+            Class<?> simpleFormBuilder = Class.forName("org.geysermc.cumulus.form.SimpleForm$Builder", true, loader);
             Object builder = simpleForm.getMethod("builder").invoke(null);
-            builder.getClass().getMethod("title", String.class).invoke(builder, title);
-            builder.getClass().getMethod("content", String.class).invoke(builder, content);
-            Method button = builder.getClass().getMethod("button", String.class, Consumer.class);
+            simpleFormBuilder.getMethod("title", String.class).invoke(builder, title);
+            simpleFormBuilder.getMethod("content", String.class).invoke(builder, content);
+            Method button = simpleFormBuilder.getMethod("button", String.class, Consumer.class);
             for (Action action : actions) {
                 Consumer<Object> callback = ignored ->
                         Bukkit.getScheduler().runTask(plugin, action.callback());
@@ -52,7 +54,7 @@ final class BedrockForms {
             }
 
             Method send = null;
-            for (Method method : api.getClass().getMethods()) {
+            for (Method method : handle.apiType().getMethods()) {
                 if (method.getName().equals("sendForm") && method.getParameterCount() == 2
                         && method.getParameterTypes()[0] == UUID.class
                         && method.getParameterTypes()[1].isInstance(builder)) {
@@ -61,7 +63,7 @@ final class BedrockForms {
                 }
             }
             if (send == null) throw new NoSuchMethodException("sendForm(UUID, FormBuilder)");
-            Object result = send.invoke(api, player.getUniqueId(), builder);
+            Object result = send.invoke(handle.instance(), player.getUniqueId(), builder);
             if (Boolean.FALSE.equals(result)) {
                 player.sendMessage("The Bedrock form could not be sent. Please try again.");
             }
@@ -73,16 +75,16 @@ final class BedrockForms {
         }
     }
 
-    private static Object api(Plugin plugin) {
+    private static ApiHandle api(Plugin plugin) {
         try {
             if (plugin.getServer().getPluginManager().isPluginEnabled("floodgate")) {
                 Class<?> type = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
-                return type.getMethod("getInstance").invoke(null);
+                return new ApiHandle(type.getMethod("getInstance").invoke(null), type);
             }
             if (plugin.getServer().getPluginManager().isPluginEnabled("Geyser-Spigot")
                     || plugin.getServer().getPluginManager().isPluginEnabled("Geyser")) {
                 Class<?> type = Class.forName("org.geysermc.geyser.api.GeyserApi");
-                return type.getMethod("api").invoke(null);
+                return new ApiHandle(type.getMethod("api").invoke(null), type);
             }
         } catch (ReflectiveOperationException | LinkageError ex) {
             plugin.getLogger().fine("Bedrock forms integration unavailable: " + ex.getClass().getSimpleName());
