@@ -21,7 +21,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.event.player.AsyncChatEvent;
+import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -80,7 +80,7 @@ final class PlayerReportGui implements Listener {
         return true;
     }
 
-    private List<Player> candidates(Player reporter) {
+    private List<? extends Player> candidates(Player reporter) {
         return Bukkit.getOnlinePlayers().stream()
                 .filter(target -> !target.getUniqueId().equals(reporter.getUniqueId()))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
@@ -90,7 +90,7 @@ final class PlayerReportGui implements Listener {
     // Java V1: inventory player picker, followed by a one-message chat prompt.
     private void openInventoryPlayers(Player player, int requestedPage) {
         if (!canReport(player)) return;
-        List<Player> online = candidates(player);
+        List<? extends Player> online = candidates(player);
         int pages = Math.max(1, (online.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
         ReportPickerHolder holder = new ReportPickerHolder(page);
