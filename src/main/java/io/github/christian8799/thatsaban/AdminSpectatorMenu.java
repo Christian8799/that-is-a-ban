@@ -30,16 +30,19 @@ final class AdminSpectatorMenu implements Listener {
     private final AdminSpectatorManager manager;
     private final PlayerGuiSettings guiSettings;
     private final AdminSpectatorDialogRenderer dialogRenderer;
+    private final AdminSpectatorBedrockRenderer bedrockRenderer;
 
     AdminSpectatorMenu(ThatsABan plugin, AdminSpectatorManager manager, PlayerGuiSettings guiSettings) {
         this.plugin = plugin;
         this.manager = manager;
         this.guiSettings = guiSettings;
         this.dialogRenderer = new AdminSpectatorDialogRenderer(plugin, manager);
+        this.bedrockRenderer = new AdminSpectatorBedrockRenderer(plugin, manager);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     void openMain(Player player) {
+        if (BedrockForms.isBedrock(plugin, player)) { bedrockRenderer.openMain(player); return; }
         if (guiSettings.shouldUseV2(player)) {
             dialogRenderer.openMain(player);
             return;

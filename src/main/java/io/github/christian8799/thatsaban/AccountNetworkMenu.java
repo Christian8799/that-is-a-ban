@@ -32,16 +32,19 @@ final class AccountNetworkMenu implements Listener {
     private final LinkStore store;
     private final PlayerGuiSettings guiSettings;
     private final AccountNetworkDialogRenderer dialogRenderer;
+    private final AccountNetworkBedrockRenderer bedrockRenderer;
 
     AccountNetworkMenu(ThatsABan plugin, LinkStore store, PlayerGuiSettings guiSettings) {
         this.plugin = plugin;
         this.store = store;
         this.guiSettings = guiSettings;
         this.dialogRenderer = new AccountNetworkDialogRenderer(plugin, store);
+        this.bedrockRenderer = new AccountNetworkBedrockRenderer(plugin, store);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     void open(Player viewer, UUID rootId, int depth) {
+        if (BedrockForms.isBedrock(plugin, viewer)) { bedrockRenderer.open(viewer, rootId, depth); return; }
         if (guiSettings.shouldUseV2(viewer)) {
             dialogRenderer.open(viewer, rootId, depth);
             return;

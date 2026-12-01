@@ -29,6 +29,7 @@ final class PlayerGuiSettings implements Listener {
     }
 
     void open(Player player) {
+        if (BedrockForms.isBedrock(plugin, player)) { openBedrockSettings(player); return; }
         GuiVersion selected = settings.guiVersion(player.getUniqueId());
         if (selected == GuiVersion.V2 && supportsDialogs(player)) {
             v2.openSettings(player, selected, true);
@@ -42,6 +43,12 @@ final class PlayerGuiSettings implements Listener {
     }
 
     void select(Player player, GuiVersion version) {
+        if (BedrockForms.isBedrock(plugin, player)) {
+            settings.setGuiVersion(player.getUniqueId(), version);
+            player.sendMessage("Java GUI preference set to " + version.name() + ".");
+            openBedrockSettings(player);
+            return;
+        }
         if (version == GuiVersion.V2 && !supportsDialogs(player)) {
             player.sendMessage("Your client does not support Minecraft dialogs. V1 remains active.");
             openV1(player);
@@ -50,6 +57,16 @@ final class PlayerGuiSettings implements Listener {
         settings.setGuiVersion(player.getUniqueId(), version);
         player.sendMessage("GUI version set to " + version.name() + ".");
         open(player);
+    }
+
+    private void openBedrockSettings(Player player) {
+        GuiVersion selected = settings.guiVersion(player.getUniqueId());
+        BedrockForms.show(plugin, player, "Player Settings",
+                "Your Bedrock interface always uses native Bedrock forms.\nJava GUI preference: "
+                        + selected.name() + "\nThis preference is used if you later join with Java Edition.",
+                java.util.List.of(
+                        new BedrockForms.Action("Java GUI: V1 (classic)", () -> select(player, GuiVersion.V1)),
+                        new BedrockForms.Action("Java GUI: V2 (dialogs)", () -> select(player, GuiVersion.V2))));
     }
 
     @EventHandler
