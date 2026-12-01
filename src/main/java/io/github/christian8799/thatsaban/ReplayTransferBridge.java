@@ -14,11 +14,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
-import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -34,11 +29,10 @@ final class ReplayTransferBridge implements PluginMessageListener {
     private static final int MENU_REQUEST_REPLAY = 7;
     private static final int CHUNK_SIZE = 24 * 1024;
     private static final long MAX_REPLAY_BYTES = 256L * 1024L * 1024L;
-    private static final int MAX_METADATA_BYTES = 1024 * 1024;
-    private static final Pattern REPLAY_PROTOCOL = Pattern.compile("\\\"protocol_version\\\"\\s*:\\s*(-?\\d+)");
 
     private final ThatsABan plugin;
     private final ReportManager reports;
+    private final ViaVersionReplayTranslator viaTranslator;
     private final ConcurrentHashMap<UUID, Transfer> transfers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Long> lastRequests = new ConcurrentHashMap<>();
     private boolean enabled;
@@ -46,6 +40,7 @@ final class ReplayTransferBridge implements PluginMessageListener {
     ReplayTransferBridge(ThatsABan plugin, ReportManager reports) {
         this.plugin = plugin;
         this.reports = reports;
+        this.viaTranslator = new ViaVersionReplayTranslator(plugin);
     }
 
     void enable() {
@@ -54,6 +49,11 @@ final class ReplayTransferBridge implements PluginMessageListener {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         enabled = true;
         plugin.getLogger().info("Optional Fabric Replay Viewer channel registered.");
+        if (viaTranslator.isAvailable()) {
+            plugin.getLogger().info("ViaVersion detected; replay protocol translation is available.");
+        } else {
+            plugin.getLogger().info("ViaVersion not detected; replay files can only be opened by matching-version clients.");
+        }
     }
 
     void shutdown() {
@@ -162,22 +162,30 @@ final class ReplayTransferBridge implements PluginMessageListener {
                 return;
             }
 
-            Integer viaProtocol = viaVersionProtocol(player);
-            if (viaProtocol != null && (viaProtocol <= 0 || viaProtocol != clientProtocol)) {
+            if (clientProtocol <= 0) {
                 sendError(player, "Your client protocol could not be verified. No replay data was sent.");
-                plugin.getLogger().warning("Replay request protocol mismatch for " + player.getName()
-                        + ": client reported " + clientProtocol + ", ViaVersion reported " + viaProtocol + ".");
                 return;
             }
 
-            int replayProtocol = readReplayProtocol(file);
-            if (replayProtocol != clientProtocol) {
-                sendError(player, "This replay uses Minecraft protocol " + replayProtocol
-                        + ", but your client uses protocol " + clientProtocol
-                        + ". No replay data was sent. Join with the matching Minecraft version.");
+            if (viaTranslator.isAvailable()) {
+                int viaProtocol = viaTranslator.clientProtocol(player);
+                if (viaProtocol <= 0 || viaProtocol != clientProtocol) {
+                    sendError(player, "Your client protocol could not be verified. No replay data was sent.");
+                    plugin.getLogger().warning("Replay request protocol mismatch for " + player.getName()
+                            + ": client reported " + clientProtocol + ", ViaVersion reported " + viaProtocol + ".");
+                    return;
+                }
+            }
+
+            if (viaTranslator.needsTranslation(file, clientProtocol)) {
+                if (!viaTranslator.isAvailable()) {
+                    sendError(player, "This replay uses a different Minecraft version and ViaVersion is unavailable.");
+                    return;
+                }
+                prepareTranslatedTransfer(player, file, clientProtocol);
                 return;
             }
-            startTransfer(player, file, size);
+            startTransfer(player, file, size, false);
         } catch (IOException | RuntimeException exception) {
             sendError(player, "The report replay could not be opened.");
             plugin.getLogger().warning("Could not prepare replay transfer for report " + reportId
@@ -185,73 +193,72 @@ final class ReplayTransferBridge implements PluginMessageListener {
         }
     }
 
-    /**
-     * Returns the replay's recorded Minecraft protocol. Missing or malformed metadata is rejected
-     * rather than sending an archive that Flashback may be unable to decode.
-     */
-    private static int readReplayProtocol(Path replay) throws IOException {
-        try (ZipFile zip = new ZipFile(replay.toFile())) {
-            ZipEntry metadata = zip.getEntry("metadata.json");
-            if (metadata == null || metadata.getSize() < 0 || metadata.getSize() > MAX_METADATA_BYTES) {
-                throw new IOException("Replay metadata is missing or too large.");
-            }
-            byte[] bytes;
-            try (InputStream input = zip.getInputStream(metadata)) {
-                bytes = input.readNBytes(MAX_METADATA_BYTES + 1);
-            }
-            if (bytes.length > MAX_METADATA_BYTES) {
-                throw new IOException("Replay metadata is too large.");
-            }
-            Matcher matcher = REPLAY_PROTOCOL.matcher(new String(bytes, StandardCharsets.UTF_8));
-            if (!matcher.find()) {
-                throw new IOException("Replay metadata does not declare a protocol version.");
-            }
+    private void prepareTranslatedTransfer(Player player, Path source, int targetProtocol) {
+        player.sendMessage("Preparing a version-compatible replay using ViaVersion...");
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            Path translated = null;
             try {
-                int protocol = Integer.parseInt(matcher.group(1));
-                if (protocol <= 0) throw new IOException("Replay protocol version is invalid.");
-                return protocol;
-            } catch (NumberFormatException exception) {
-                throw new IOException("Replay protocol version is invalid.", exception);
+                translated = viaTranslator.translate(source, targetProtocol,
+                        player.getUniqueId(), player.getName());
+                long translatedSize = Files.size(translated);
+                if (translatedSize <= 0 || translatedSize > MAX_REPLAY_BYTES) {
+                    throw new IOException("The translated replay exceeds the transfer size limit.");
+                }
+
+                Path readyFile = translated;
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!enabled || !player.isOnline()) {
+                        deleteTemporaryReplay(readyFile);
+                        return;
+                    }
+                    try {
+                        startTransfer(player, readyFile, translatedSize, true);
+                    } catch (IOException | RuntimeException exception) {
+                        deleteTemporaryReplay(readyFile);
+                        sendError(player, "The translated replay could not be prepared for transfer.");
+                        plugin.getLogger().warning("Could not start translated replay transfer: "
+                                + exception.getClass().getSimpleName());
+                    }
+                });
+            } catch (Exception exception) {
+                if (translated != null) deleteTemporaryReplay(translated);
+                String detail = exception.getMessage();
+                plugin.getLogger().warning("Could not translate replay for " + player.getName() + ": "
+                        + exception.getClass().getSimpleName()
+                        + (detail == null || detail.isBlank() ? "" : ": " + detail));
+                Bukkit.getScheduler().runTask(plugin, () -> sendError(player,
+                        "This replay could not be translated for your Minecraft version. "
+                                + "Check that ViaVersion supports both Minecraft 1.21.11 and your client version."));
             }
-        }
+        });
     }
 
-    /**
-     * ViaVersion is deliberately optional. When present, its view of the connected client's
-     * protocol must agree with the protocol sent by the client mod.
-     */
-    private Integer viaVersionProtocol(Player player) {
-        if (!Bukkit.getPluginManager().isPluginEnabled("ViaVersion")) return null;
-        try {
-            Class<?> via = Class.forName("com.viaversion.viaversion.api.Via");
-            Object api = via.getMethod("getAPI").invoke(null);
-            Object result = api.getClass().getMethod("getPlayerVersion", UUID.class)
-                    .invoke(api, player.getUniqueId());
-            return result instanceof Number number ? number.intValue() : -1;
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            plugin.getLogger().warning("Could not verify the ViaVersion protocol for "
-                    + player.getName() + ": " + exception.getClass().getSimpleName());
-            return -1;
-        }
-    }
-
-    private void startTransfer(Player player, Path file, long size) throws IOException {
+    private void startTransfer(Player player, Path file, long size, boolean deleteFileWhenFinished)
+            throws IOException {
         Transfer previous = transfers.remove(player.getUniqueId());
         if (previous != null) closeTransfer(previous);
 
         InputStream input = Files.newInputStream(file);
         long transferId = ThreadLocalRandom.current().nextLong();
-        Transfer transfer = new Transfer(player.getUniqueId(), transferId, input, size);
+        Transfer transfer = new Transfer(player.getUniqueId(), transferId, input, size,
+                deleteFileWhenFinished ? file : null);
         transfers.put(player.getUniqueId(), transfer);
 
-        player.sendPluginMessage(plugin, CHANNEL, encode(out -> {
-            out.writeByte(PROTOCOL_VERSION);
-            out.writeByte(TRANSFER_START);
-            out.writeLong(transferId);
-            out.writeLong(size);
-        }));
+        try {
+            player.sendPluginMessage(plugin, CHANNEL, encode(out -> {
+                out.writeByte(PROTOCOL_VERSION);
+                out.writeByte(TRANSFER_START);
+                out.writeLong(transferId);
+                out.writeLong(size);
+            }));
 
-        transfer.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> sendNext(player, transfer), 1L, 1L);
+            transfer.task = Bukkit.getScheduler().runTaskTimer(plugin,
+                    () -> sendNext(player, transfer), 1L, 1L);
+        } catch (RuntimeException exception) {
+            closeTransfer(transfer);
+            transfers.remove(player.getUniqueId(), transfer);
+            throw exception;
+        }
     }
 
     private void sendNext(Player player, Transfer transfer) {
@@ -323,6 +330,18 @@ final class ReplayTransferBridge implements PluginMessageListener {
             transfer.input.close();
         } catch (IOException ignored) {
         }
+        if (transfer.temporaryFile != null) {
+            deleteTemporaryReplay(transfer.temporaryFile);
+        }
+    }
+
+    private void deleteTemporaryReplay(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException exception) {
+            plugin.getLogger().fine("Could not delete temporary translated replay: "
+                    + exception.getClass().getSimpleName());
+        }
     }
 
     private static byte[] encode(IoWriter writer) {
@@ -347,15 +366,17 @@ final class ReplayTransferBridge implements PluginMessageListener {
         private final long id;
         private final InputStream input;
         private final long size;
+        private final Path temporaryFile;
         private long sentBytes;
         private int nextChunk;
         private BukkitTask task;
 
-        private Transfer(UUID playerId, long id, InputStream input, long size) {
+        private Transfer(UUID playerId, long id, InputStream input, long size, Path temporaryFile) {
             this.playerId = playerId;
             this.id = id;
             this.input = input;
             this.size = size;
+            this.temporaryFile = temporaryFile;
         }
     }
 }
