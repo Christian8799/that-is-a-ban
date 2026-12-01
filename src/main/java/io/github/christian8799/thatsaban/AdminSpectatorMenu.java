@@ -1,7 +1,5 @@
 package io.github.christian8799.thatsaban;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -13,10 +11,8 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -46,15 +42,16 @@ final class AdminSpectatorMenu implements Listener {
         }
 
         MenuHolder holder = new MenuHolder(MenuType.MAIN, 0, null);
-        Inventory inventory = create(holder, "Admin Spectator");
-        inventory.setItem(0, item(Material.COMPASS, "§b§lQuick Teleport",
-                "§7Choose another online player to observe."));
-        inventory.setItem(1, item(Material.WRITABLE_BOOK, "§e§lReports",
-                "§7Open the existing staff reports GUI."));
-        inventory.setItem(2, item(Material.ANVIL, "§c§lOffend",
-                "§7Review the currently observed player",
-                "§7and confirm before running /offend."));
-        inventory.setItem(8, item(Material.BARRIER, "§7Close",
+        Inventory inventory = create(holder, "ADMIN SPECTATOR");
+        inventory.setItem(0, MenuUi.item(Material.COMPASS, "§b§lQUICK TELEPORT",
+                "§7Choose another online player",
+                "§7to switch your observation target."));
+        inventory.setItem(1, MenuUi.item(Material.WRITABLE_BOOK, "§e§lREPORTS",
+                "§7Open the staff report overview."));
+        inventory.setItem(2, MenuUi.item(Material.ANVIL, "§c§lOFFEND",
+                "§7Review the observed player and",
+                "§7confirm before running /offend."));
+        inventory.setItem(8, MenuUi.item(Material.BARRIER, "§cCLOSE",
                 "§7Close this menu."));
         player.openInventory(inventory);
     }
@@ -68,7 +65,7 @@ final class AdminSpectatorMenu implements Listener {
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
 
         MenuHolder holder = new MenuHolder(MenuType.PLAYERS, page, null);
-        Inventory inventory = create(holder, "Quick Teleport · " + (page + 1) + "/" + pages);
+        Inventory inventory = create(holder, "PLAYER SELECTION · " + (page + 1) + "/" + pages);
         int start = page * PLAYER_SLOTS;
         int end = Math.min(online.size(), start + PLAYER_SLOTS);
         for (int index = start; index < end; index++) {
@@ -77,18 +74,20 @@ final class AdminSpectatorMenu implements Listener {
             holder.playerSlots.put(slot, target.getUniqueId());
             inventory.setItem(slot, playerHead(target,
                     "§a" + target.getName(),
-                    "§7Click to observe this player."));
+                    "§7ONLINE PLAYER",
+                    "§7Select to observe this player."));
         }
 
         if (online.isEmpty()) {
-            inventory.setItem(22, item(Material.BARRIER, "§cNo other players online"));
+            inventory.setItem(22, MenuUi.item(Material.BARRIER, "§c§lNO PLAYERS AVAILABLE",
+                    "§7There are no other players online."));
         }
-        inventory.setItem(45, item(Material.ARROW, "§ePrevious page",
-                page == 0 ? "§7No previous page." : "§7Go to the previous page."));
-        inventory.setItem(49, item(Material.BARRIER, "§cBack",
+        inventory.setItem(45, MenuUi.item(Material.ARROW, "§ePREVIOUS PAGE",
+                page == 0 ? "§8You are on the first page." : "§7Go to the previous page."));
+        inventory.setItem(49, MenuUi.item(Material.BARRIER, "§cBACK",
                 "§7Return to the admin menu."));
-        inventory.setItem(53, item(Material.ARROW, "§eNext page",
-                page + 1 >= pages ? "§7No next page." : "§7Go to the next page."));
+        inventory.setItem(53, MenuUi.item(Material.ARROW, "§eNEXT PAGE",
+                page + 1 >= pages ? "§8You are on the last page." : "§7Go to the next page."));
         player.openInventory(inventory);
     }
 
@@ -104,24 +103,25 @@ final class AdminSpectatorMenu implements Listener {
         }
 
         MenuHolder holder = new MenuHolder(MenuType.OFFEND_CONFIRM, 0, target.getUniqueId());
-        Inventory inventory = create(holder, "Confirm Offend");
-        inventory.setItem(2, item(Material.LIME_WOOL, "§a§lConfirm Offend",
+        Inventory inventory = create(holder, "CONFIRM OFFEND");
+        inventory.setItem(2, MenuUi.item(Material.LIME_WOOL, "§a§lCONFIRM OFFEND",
                 "§7Run /offend for " + target.getName() + ".",
-                "§7This action changes the player's Layer 2 status."));
+                "§7This changes the player's Layer 2 status."));
         inventory.setItem(4, playerHead(target,
-                "§eCurrently observed: " + target.getName(),
-                "§7Target UUID: " + target.getUniqueId(),
-                "§7Check this player before confirming."));
-        inventory.setItem(6, item(Material.RED_WOOL, "§c§lCancel",
-                "§7Return to the admin menu without taking action."));
+                "§eCURRENT TARGET: " + target.getName(),
+                "§7Target UUID: §f" + target.getUniqueId(),
+                "§7Verify the selected player before confirming."));
+        inventory.setItem(6, MenuUi.item(Material.RED_WOOL, "§c§lCANCEL",
+                "§7Return without taking action."));
         player.openInventory(inventory);
     }
 
     private Inventory create(MenuHolder holder, String title) {
-        Inventory inventory = Bukkit.createInventory(holder, holder.type == MenuType.MAIN
-                || holder.type == MenuType.OFFEND_CONFIRM ? 9 : 54,
-                Component.text(title, NamedTextColor.DARK_AQUA));
+        Inventory inventory = Bukkit.createInventory(holder,
+                holder.type == MenuType.MAIN || holder.type == MenuType.OFFEND_CONFIRM ? 9 : 54,
+                MenuUi.title(title));
         holder.inventory = inventory;
+        MenuUi.fill(inventory);
         return inventory;
     }
 
@@ -129,17 +129,7 @@ final class AdminSpectatorMenu implements Listener {
         ItemStack stack = new ItemStack(Material.PLAYER_HEAD);
         SkullMeta meta = (SkullMeta) stack.getItemMeta();
         meta.setOwningPlayer(owner);
-        meta.setDisplayName(name);
-        meta.setLore(List.of(lore));
-        stack.setItemMeta(meta);
-        return stack;
-    }
-
-    private ItemStack item(Material material, String name, String... lore) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.setDisplayName(name);
-        if (lore.length > 0) meta.setLore(List.of(lore));
+        MenuUi.style(meta, name, lore);
         stack.setItemMeta(meta);
         return stack;
     }
