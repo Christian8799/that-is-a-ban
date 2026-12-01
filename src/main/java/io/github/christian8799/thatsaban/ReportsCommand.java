@@ -134,7 +134,7 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         holder.inventory = inventory;
         MenuUi.fill(inventory);
 
-        inventory.setItem(4, item(Material.WRITABLE_BOOK, "§6§lReport management",
+        inventory.setItem(4, MenuUi.item(Material.WRITABLE_BOOK, "§6§lReport management",
                 "§7Select, review, and manage reports.",
                 "§7Click an entry to view its details."));
         int start = page * PAGE_SIZE;
@@ -151,11 +151,11 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         inventory.setItem(47, filterItem(Filter.FAILED, filter));
         inventory.setItem(48, filterItem(Filter.RESOLVED, filter));
         inventory.setItem(49, filterItem(Filter.DISMISSED, filter));
-        inventory.setItem(50, item(Material.ARROW, "§ePrevious page", "§7Go to the previous page."));
-        inventory.setItem(51, item(Material.PAPER, "§fPage " + (page + 1) + " of " + pages,
+        inventory.setItem(50, MenuUi.item(Material.ARROW, "§ePrevious page", "§7Go to the previous page."));
+        inventory.setItem(51, MenuUi.item(Material.PAPER, "§fPage " + (page + 1) + " of " + pages,
                 "§7" + entries.size() + " reports in this view."));
-        inventory.setItem(52, item(Material.SPECTRAL_ARROW, "§eNext page", "§7Go to the next page."));
-        inventory.setItem(53, item(Material.BARRIER, "§cClose", "§7Close the menu."));
+        inventory.setItem(52, MenuUi.item(Material.SPECTRAL_ARROW, "§eNext page", "§7Go to the next page."));
+        inventory.setItem(53, MenuUi.item(Material.BARRIER, "§cClose", "§7Close the menu."));
         player.openInventory(inventory);
     }
 
@@ -179,7 +179,7 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
             case DISMISSED -> Material.GRAY_WOOL;
         };
         String statusColor = statusLegacyColor(entry.status());
-        return item(material, statusColor + "§l#" + entry.id() + " §f" + safeLegacyText(entry.targetName()),
+        return MenuUi.item(material, statusColor + "§l#" + entry.id() + " §f" + safeLegacyText(entry.targetName()),
                 "§7Status: " + statusName(entry.status()),
                 "§7Reported by: §f" + safeLegacyText(entry.reporterName()),
                 "§7Time: §f" + DATE_FORMAT.format(Instant.ofEpochMilli(entry.createdAt())),
@@ -191,7 +191,7 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
     private ItemStack filterItem(Filter option, Filter selected) {
         Material material = option == selected ? Material.LIME_DYE : Material.GRAY_DYE;
         String color = option == selected ? "§a§l" : "§7";
-        return item(material, color + option.title, option == selected
+        return MenuUi.item(material, color + option.title, option == selected
                 ? "§aActive filter"
                 : "§7Click to show this filter.");
     }
@@ -203,38 +203,38 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         holder.inventory = inventory;
         MenuUi.fill(inventory);
 
-        inventory.setItem(4, item(Material.PLAYER_HEAD, "§6§l" + safeLegacyText(entry.targetName()),
+        inventory.setItem(4, MenuUi.item(Material.PLAYER_HEAD, "§6§l" + safeLegacyText(entry.targetName()),
                 "§7Player UUID: §f" + entry.targetId(),
                 "§7Reported by: §f" + safeLegacyText(entry.reporterName()),
                 "§7Reporter UUID: §f" + entry.reporterId(),
                 "§7Time: §f" + DATE_FORMAT.format(Instant.ofEpochMilli(entry.createdAt())),
                 "§7Status: " + statusName(entry.status())));
-        inventory.setItem(20, item(Material.BOOK, "§eReport reason",
+        inventory.setItem(20, MenuUi.item(Material.BOOK, "§eReport reason",
                 "§7" + shorten(safeLegacyText(entry.reason()), 120)));
         boolean replayAvailable = entry.status() == ReportManager.Status.OPEN && entry.replayPath() != null;
         boolean canRequestReplay = player.hasPermission("thatsaban.replay.view")
                 || player.hasPermission("thatsaban.reports") || player.hasPermission("thatsaban.admin");
-        inventory.setItem(22, item(replayAvailable && canRequestReplay ? Material.ENDER_EYE : Material.BARRIER,
+        inventory.setItem(22, MenuUi.item(replayAvailable && canRequestReplay ? Material.ENDER_EYE : Material.BARRIER,
                 replayAvailable && canRequestReplay ? "§a§lWatch replay" : "§cReplay unavailable",
                 replayAvailable && canRequestReplay
                         ? "§7Request this report replay from the server."
                         : "§7A completed replay and replay permission are required."));
-        inventory.setItem(24, item(entry.replayPath() == null ? Material.BARRIER : Material.MAP,
+        inventory.setItem(24, MenuUi.item(entry.replayPath() == null ? Material.BARRIER : Material.MAP,
                 entry.replayPath() == null ? "§cNo replay file" : "§eShow replay file path",
                 entry.replayPath() == null ? "§7No clip was saved for this report."
                         : "§7Click to copy the server-side file path."));
-        inventory.setItem(29, item(Material.ANVIL, "§c§lOffend",
+        inventory.setItem(29, MenuUi.item(Material.ANVIL, "§c§lOffend",
                 "§7Runs the existing /offend command.",
                 "§7Only use after reviewing the replay yourself.",
                 entry.status() == ReportManager.Status.OPEN && entry.replayPath() != null
                         ? "§eClick to continue" : "§cNot available for this report"));
-        inventory.setItem(31, item(Material.LIME_CONCRETE, "§aMark as resolved",
+        inventory.setItem(31, MenuUi.item(Material.LIME_CONCRETE, "§aMark as resolved",
                 "§7Closes the report as reviewed."));
-        inventory.setItem(33, item(Material.GRAY_CONCRETE, "§7Dismiss report",
+        inventory.setItem(33, MenuUi.item(Material.GRAY_CONCRETE, "§7Dismiss report",
                 "§7Marks the report as unfounded or invalid."));
-        inventory.setItem(49, item(Material.ARROW, "§eBack to report list",
+        inventory.setItem(49, MenuUi.item(Material.ARROW, "§eBack to report list",
                 "§7Return to the previous overview."));
-        inventory.setItem(53, item(Material.BARRIER, "§cClose", "§7Close the menu."));
+        inventory.setItem(53, MenuUi.item(Material.BARRIER, "§cClose", "§7Close the menu."));
         player.openInventory(inventory);
     }
 
