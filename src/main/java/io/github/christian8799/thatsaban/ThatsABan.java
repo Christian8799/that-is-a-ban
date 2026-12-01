@@ -26,8 +26,8 @@ public final class ThatsABan extends JavaPlugin {
         store = new LinkStore(this);
         store.load();
         store.startAutosave();
-        accountNetworkMenu = new AccountNetworkMenu(this, store);
         playerGuiSettings = new PlayerGuiSettings(this);
+        accountNetworkMenu = new AccountNetworkMenu(this, store, playerGuiSettings);
         registerCommand("playersettings", new PlayerSettingsCommand(playerGuiSettings));
 
         LuckPermsIntegration luckPerms = null;
@@ -165,8 +165,8 @@ public final class ThatsABan extends JavaPlugin {
             Class<?> type = Class.forName(getClass().getPackageName() + ".ProtocolLibFeatures",
                     true, getClass().getClassLoader());
             return (SpectatorIntegration) type
-                    .getDeclaredConstructor(ThatsABan.class, VanishIntegration.class)
-                    .newInstance(this, vanish);
+                    .getDeclaredConstructor(ThatsABan.class, VanishIntegration.class, PlayerGuiSettings.class)
+                    .newInstance(this, vanish, playerGuiSettings);
         } catch (java.lang.reflect.InvocationTargetException ex) {
             Throwable cause = ex.getCause();
             if (cause instanceof LinkageError error) throw error;

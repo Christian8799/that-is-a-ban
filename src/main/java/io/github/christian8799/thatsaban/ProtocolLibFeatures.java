@@ -8,10 +8,10 @@ final class ProtocolLibFeatures implements SpectatorIntegration {
     private final AdminSpectatorManager manager;
     private final AdminSpectatorMenu menu;
 
-    ProtocolLibFeatures(ThatsABan plugin, VanishIntegration vanish) {
+    ProtocolLibFeatures(ThatsABan plugin, VanishIntegration vanish, PlayerGuiSettings guiSettings) {
         try {
             manager = new AdminSpectatorManager(plugin, vanish);
-            menu = new AdminSpectatorMenu(plugin, manager);
+            menu = new AdminSpectatorMenu(plugin, manager, guiSettings);
         } catch (LinkageError | RuntimeException ex) {
             try {
                 ProtocolLibrary.getProtocolManager().removePacketListeners(plugin);

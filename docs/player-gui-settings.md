@@ -36,5 +36,4 @@ Existing menus are migrated incrementally. The reports overview and report-detai
 workflow already have both renderers: V1 keeps the existing inventory menus,
 while V2 uses actual dialogs. Report actions are routed through the existing
 `/reports` command so its permission checks and persistence remain authoritative.
-The Account Network and Admin Spectator menus remain on V1 until their V2
-renderers are implemented.
+The Account Network browser and Admin Spectator controls also have native V2 dialog renderers. Account Network keeps privacy-aware name visibility, depth limits, linked-account details, pagination, and nested navigation. Admin Spectator keeps online-player selection, page navigation, report access, and explicit Offend confirmation. Both menus retain their original V1 inventory renderers for clients that cannot use dialogs.
