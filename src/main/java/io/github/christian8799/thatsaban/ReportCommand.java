@@ -22,6 +22,7 @@ final class ReportCommand {
         plugin.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
                 event.registrar().register(
                         Commands.literal("report")
+                                .requires(source -> source.getSender().hasPermission(PERMISSION))
                                 .then(Commands.argument("player", StringArgumentType.word())
                                         .suggests((context, builder) -> {
                                             CommandSender sender = context.getSource().getSender();
