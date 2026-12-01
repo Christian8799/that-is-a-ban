@@ -1,0 +1,86 @@
+package io.github.christian8799.thatsaban;
+
+import io.papermc.paper.connection.PlayerGameConnection;
+import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import net.kyori.adventure.key.Key;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+
+import java.util.UUID;
+
+/** Shared settings/action layer used by both GUI renderers. */
+final class PlayerGuiSettings implements Listener {
+    private final ThatsABan plugin;
+    private final PlayerSettingsStore settings;
+    private final PlayerGuiRenderer v1;
+    private final PlayerGuiRenderer v2;
+
+    PlayerGuiSettings(ThatsABan plugin) {
+        this.plugin = plugin;
+        this.settings = new PlayerSettingsStore(plugin);
+        this.v1 = new SettingsInventoryRenderer(plugin, this);
+        this.v2 = new SettingsDialogRenderer(this);
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+    }
+
+    void open(Player player) {
+        GuiVersion selected = settings.guiVersion(player.getUniqueId());
+        if (selected == GuiVersion.V2 && supportsDialogs(player)) {
+            v2.openSettings(player, selected, true);
+        } else {
+            v1.openSettings(player, selected, supportsDialogs(player));
+        }
+    }
+
+    void openV1(Player player) {
+        v1.openSettings(player, settings.guiVersion(player.getUniqueId()), supportsDialogs(player));
+    }
+
+    void select(Player player, GuiVersion version) {
+        if (version == GuiVersion.V2 && !supportsDialogs(player)) {
+            player.sendMessage("Your client does not support Minecraft dialogs. V1 remains active.");
+            openV1(player);
+            return;
+        }
+        settings.setGuiVersion(player.getUniqueId(), version);
+        player.sendMessage("GUI version set to " + version.name() + ".");
+        open(player);
+    }
+
+    @EventHandler
+    public void onDialogClick(PlayerCustomClickEvent event) {
+        Key key = event.getIdentifier();
+        if (!key.equals(Key.key("thatsaban:settings/v1"))
+                && !key.equals(Key.key("thatsaban:settings/v2"))) return;
+        if (!(event.getCommonConnection() instanceof PlayerGameConnection connection)) return;
+        Player player = connection.getPlayer();
+        if (key.equals(Key.key("thatsaban:settings/v1"))) select(player, GuiVersion.V1);
+        else select(player, GuiVersion.V2);
+    }
+
+    /**
+     * ViaVersion provides the actual negotiated client protocol when installed.
+     * Without ViaVersion, Paper's direct connection is assumed to use the
+     * server protocol (1.21.11+, which supports dialogs).
+     */
+    private boolean supportsDialogs(Player player) {
+        if (plugin.getServer().getPluginManager().isPluginEnabled("ViaVersion")) {
+            try {
+                Class<?> via = Class.forName("com.viaversion.viaversion.api.Via");
+                Object api = via.getMethod("getAPI").invoke(null);
+                Object protocol = api.getClass().getMethod("getPlayerVersion", UUID.class)
+                        .invoke(api, player.getUniqueId());
+                if (protocol instanceof Number number) {
+                    // Dialogs were introduced in Minecraft 1.21.6 (protocol 771).
+                    return number.intValue() >= 771;
+                }
+                return false;
+            } catch (ReflectiveOperationException | LinkageError ex) {
+                plugin.getLogger().fine("Could not determine client protocol through ViaVersion; using V1.");
+                return false;
+            }
+        }
+        return true;
+    }
+}
