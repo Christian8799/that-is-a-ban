@@ -19,7 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 final class ReplayTransferBridge implements PluginMessageListener {
     static final String CHANNEL = "thatsaban:replay_transfer";
-    private static final int PROTOCOL_VERSION = 1;
+    private static final int PROTOCOL_VERSION = 2;
     private static final int REQUEST_REPLAY = 1;
     private static final int TRANSFER_START = 2;
     private static final int TRANSFER_CHUNK = 3;
@@ -102,12 +102,14 @@ final class ReplayTransferBridge implements PluginMessageListener {
                 return;
             }
             if (opcode == REQUEST_REPLAY) {
+                int clientProtocol = input.readInt();
                 String reportId = input.readUTF();
-                if (input.available() != 0 || !reportId.matches("[a-fA-F0-9]{8}")) {
-                    sendError(player, "Invalid report ID.");
+                if (input.available() != 0 || clientProtocol <= 0
+                        || !reportId.matches("[a-fA-F0-9]{8}")) {
+                    sendError(player, "Invalid replay request.");
                     return;
                 }
-                requestReplay(player, reportId.toLowerCase(java.util.Locale.ROOT));
+                requestReplay(player, reportId.toLowerCase(java.util.Locale.ROOT), clientProtocol);
             } else if (opcode == TRANSFER_CANCEL) {
                 long transferId = input.readLong();
                 Transfer transfer = transfers.get(player.getUniqueId());
@@ -125,7 +127,7 @@ final class ReplayTransferBridge implements PluginMessageListener {
         }
     }
 
-    private void requestReplay(Player player, String reportId) {
+    private void requestReplay(Player player, String reportId, int clientProtocol) {
         if (!player.hasPermission("thatsaban.replay.view")
                 && !player.hasPermission("thatsaban.reports")
                 && !player.hasPermission("thatsaban.admin")) {
@@ -160,8 +162,26 @@ final class ReplayTransferBridge implements PluginMessageListener {
                 return;
             }
 
-            int clientProtocol = viaTranslator.clientProtocol(player);
-            if (clientProtocol > 0 && viaTranslator.needsTranslation(file, clientProtocol)) {
+            if (clientProtocol <= 0) {
+                sendError(player, "Your client protocol could not be verified. No replay data was sent.");
+                return;
+            }
+
+            if (viaTranslator.isAvailable()) {
+                int viaProtocol = viaTranslator.clientProtocol(player);
+                if (viaProtocol <= 0 || viaProtocol != clientProtocol) {
+                    sendError(player, "Your client protocol could not be verified. No replay data was sent.");
+                    plugin.getLogger().warning("Replay request protocol mismatch for " + player.getName()
+                            + ": client reported " + clientProtocol + ", ViaVersion reported " + viaProtocol + ".");
+                    return;
+                }
+            }
+
+            if (viaTranslator.needsTranslation(file, clientProtocol)) {
+                if (!viaTranslator.isAvailable()) {
+                    sendError(player, "This replay uses a different Minecraft version and ViaVersion is unavailable.");
+                    return;
+                }
                 prepareTranslatedTransfer(player, file, clientProtocol);
                 return;
             }
