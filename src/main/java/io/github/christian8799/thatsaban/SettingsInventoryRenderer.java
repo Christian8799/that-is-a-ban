@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -51,6 +52,13 @@ final class SettingsInventoryRenderer implements PlayerGuiRenderer, Listener {
             case 15 -> manager.select(player, GuiVersion.V2);
             case 22 -> player.closeInventory();
             default -> { }
+        }
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof SettingsHolder) {
+            event.setCancelled(true);
         }
     }
 
