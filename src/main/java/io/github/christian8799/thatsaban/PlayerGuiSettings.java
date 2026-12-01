@@ -24,6 +24,10 @@ final class PlayerGuiSettings implements Listener {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
+    boolean shouldUseV2(Player player) {
+        return settings.guiVersion(player.getUniqueId()) == GuiVersion.V2 && supportsDialogs(player);
+    }
+
     void open(Player player) {
         GuiVersion selected = settings.guiVersion(player.getUniqueId());
         if (selected == GuiVersion.V2 && supportsDialogs(player)) {
