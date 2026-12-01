@@ -1,0 +1,36 @@
+# Player GUI versions
+
+Players can open their personal preferences with `/playersettings`.
+
+The first preference is `gui-version` and is stored per UUID in
+`plugins/ThatsABan/player-settings.yml`:
+
+- `V1`: inventory/container menus.
+- `V2`: Minecraft Dialog API menus.
+
+The preference defaults to V1. Changing it never changes another player's
+preference and does not force a server-wide migration.
+
+## Client compatibility
+
+V2 is selected only when the client supports Java Edition dialogs. If
+ViaVersion is installed, the negotiated protocol is checked. Without
+ViaVersion, a direct connection is treated as using the server's 1.21.11+
+protocol. Floodgate clients are kept on V1. If capability detection fails,
+the safe fallback is V1. The stored V2 preference is retained, so it can be
+used automatically after the player joins with a compatible client.
+
+## Development contract for menus
+
+Every newly introduced menu must have both renderers:
+
+- V1 renderer: inventory/container implementation.
+- V2 renderer: actual Paper Dialog API implementation.
+
+Keep menu data, permission checks, validation, and action handling in a
+renderer-independent controller. Renderers only present the same available
+actions in their respective UI. Do not duplicate permission checks in
+individual buttons and do not implement V2 by opening an inventory.
+
+Existing menus are migrated incrementally. Until a menu has a V2 renderer,
+it remains on its existing V1 implementation.
