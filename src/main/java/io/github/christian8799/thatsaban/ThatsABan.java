@@ -64,7 +64,7 @@ public final class ThatsABan extends JavaPlugin {
         org.bukkit.command.CommandExecutor privacyCommand = luckPerms == null
                 ? new PrivacyStoreCommand(this, store)
                 : luckPerms.privacyCommand();
-        registerCommand("thatsaban", new ThatsABanCommand(this, store, privacyCommand));
+        registerCommand("thatsaban", new ThatsABanCommand(this, store, privacyCommand, playerGuiSettings));
 
         if (luckPerms != null) {
             LuckPermsIntegration active = luckPerms;
