@@ -79,12 +79,14 @@ final class BedrockForms {
         try {
             if (plugin.getServer().getPluginManager().isPluginEnabled("floodgate")) {
                 Class<?> type = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
-                return new ApiHandle(type.getMethod("getInstance").invoke(null), type);
+                Object instance = type.getMethod("getInstance").invoke(null);
+                return instance == null ? null : new ApiHandle(instance, type);
             }
             if (plugin.getServer().getPluginManager().isPluginEnabled("Geyser-Spigot")
                     || plugin.getServer().getPluginManager().isPluginEnabled("Geyser")) {
                 Class<?> type = Class.forName("org.geysermc.geyser.api.GeyserApi");
-                return new ApiHandle(type.getMethod("api").invoke(null), type);
+                Object instance = type.getMethod("api").invoke(null);
+                return instance == null ? null : new ApiHandle(instance, type);
             }
         } catch (ReflectiveOperationException | LinkageError ex) {
             plugin.getLogger().fine("Bedrock forms integration unavailable: " + ex.getClass().getSimpleName());
