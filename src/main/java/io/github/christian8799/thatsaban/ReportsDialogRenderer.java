@@ -21,7 +21,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Dialog renderer for the existing reports workflow. Actions are dispatched
  * through /reports so its permission checks and persistence remain canonical. */
@@ -40,7 +39,10 @@ final class ReportsDialogRenderer implements Listener {
     }
 
     void openList(Player player, int requestedPage) {
-        List<ReportManager.ReportEntry> entries = reports.reports();
+        List<ReportManager.ReportEntry> entries = reports.reports().stream()
+                .filter(entry -> entry.status() == ReportManager.Status.OPEN
+                        || entry.status() == ReportManager.Status.CAPTURING)
+                .toList();
         int pages = Math.max(1, (entries.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
         List<ActionButton> actions = new ArrayList<>();
