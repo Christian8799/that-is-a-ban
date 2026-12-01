@@ -4,7 +4,7 @@
 
 The plugin also includes an optional protected admin spectator mode, a local GeoIP region filter, and an opt-in pseudonymous account-link network.
 
-**Documentation:** [English](README.md) · [Deutsch](README.de.md) · [Player reports and replay clips](docs/REPORTS.md)
+**Documentation:** [English](README.md) · [Deutsch](README.de.md) · [Player reports and replay clips](docs/REPORTS.md) · [Player GUI versions](docs/player-gui-settings.md)
 
 ## Dependency links
 
@@ -52,6 +52,7 @@ The links below point to the official project pages, source repositories, or dow
 
 - [Requirements and optional integrations](#requirements-and-optional-integrations)
 - [Player reports and replay clips](docs/REPORTS.md)
+- [Player GUI versions](docs/player-gui-settings.md)
 - [Installation](#installation)
 - [How Layer 1 and Layer 2 work](#how-layer-1-and-layer-2-work)
 - [Configuration reference](#configuration-reference)
