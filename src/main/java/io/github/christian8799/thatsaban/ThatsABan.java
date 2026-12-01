@@ -85,7 +85,7 @@ public final class ThatsABan extends JavaPlugin {
         reportManager = new ReportManager(this, reportClipManager);
         getServer().getPluginManager().registerEvents(reportManager, this);
         registerCommand("report", new ReportCommand(reportManager));
-        ReportsCommand reportsCommand = new ReportsCommand(this, reportManager);
+        ReportsCommand reportsCommand = new ReportsCommand(this, reportManager, playerGuiSettings);
         registerCommand("reports", reportsCommand);
         getServer().getPluginManager().registerEvents(reportsCommand, this);
         reportManager.initialize();
