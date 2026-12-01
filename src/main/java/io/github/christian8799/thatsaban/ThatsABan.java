@@ -388,6 +388,7 @@ public final class ThatsABan extends JavaPlugin {
         sender.sendMessage(messages.get("reload-success"));
 
         List<String> missing = new java.util.ArrayList<>();
+        checkDependency(missing, "ViaVersion");
         checkDependency(missing, "LuckPerms");
         checkDependency(missing, "ProtocolLib");
         checkDependency(missing, "SuperVanish");
