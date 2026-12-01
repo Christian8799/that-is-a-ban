@@ -56,7 +56,7 @@ The target must be online, packet capture must be installed, and an initial keyf
 
 Staff can request the replay directly from the report-details GUI when the That'sABan Replay Viewer client mod is installed. That'sABan streams the replay to the requesting client; manual server-file access is not required.
 
-When the requesting client uses a different protocol version from the recording, That'sABan uses the optional ViaVersion integration to translate the replay's configuration and gameplay packets before transfer. The original replay is never modified; the translated copy is temporary and is deleted after the transfer. Without ViaVersion, replay viewing is limited to clients using the same Minecraft protocol version as the recording.
+For recordings made on Minecraft 1.21.11, That'sABan uses the optional ViaVersion integration to translate configuration and gameplay packets to the requesting client's protocol before transfer (including 26.3 when the installed ViaVersion build supports that path). The original replay is never modified; the translated copy is temporary and is deleted after the transfer. Without ViaVersion, replay viewing is limited to clients using the same Minecraft protocol version as the recording. Replays recorded on other source versions are not converted by this translator.
 
 ## Permissions
 

@@ -43,7 +43,7 @@ Neben der Layer-2-Verwaltung bietet das Plugin eine optionale, paketbasierte Adm
 | LuckPerms | Optional, für Layer 2 erforderlich | Berechtigungsmarker, Layer-2-Nodes, /offend und LuckPerms-abhängige Datenschutzaktionen |
 | ProtocolLib 5.5.0-SNAPSHOT | Optional, für /adminspec erforderlich | Paketübersetzung für die geschützte Admin-Beobachtung · [Server-JAR herunterladen](https://github.com/dmulloy2/ProtocolLib/releases/download/dev-build/ProtocolLib.jar) |
 | SuperVanish | Optional | Expliziter Vanish-Modus und Vanish-Durchsetzung permanenter Admin-Accounts |
-| ViaVersion | Optional; für versionsübergreifende Replay-Wiedergabe erforderlich | Übersetzt Replay-Pakete für die Minecraft-Version des anfragenden Staff-Clients |
+| ViaVersion | Optional; für 1.21.11-Replays auf anderen unterstützten Client-Versionen erforderlich | Übersetzt Replay-Pakete für die Minecraft-Version des anfragenden Staff-Clients |
 | Flashback-Replay-Engine | Direkt in That'sABan integriert; kein separates Server-Plugin erforderlich | Speichert `.flashback`-Beweisclips für Spieler-Reports; Staff benötigt die Flashback-Client-Mod |
 | IP2Location LITE DB3 BIN (IPv6) | Externe Datei, optional für den restlichen Pluginbetrieb | Lokaler Country-/Region-Filter |
 | GrimAC, CheatDetector | Optionale Integrationen | In der Standardkonfiguration für Layer 1 aufgeführt |

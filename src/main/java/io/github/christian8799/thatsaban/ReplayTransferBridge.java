@@ -161,7 +161,7 @@ final class ReplayTransferBridge implements PluginMessageListener {
             }
 
             int clientProtocol = viaTranslator.clientProtocol(player);
-            if (clientProtocol > 0 && clientProtocol != ViaVersionReplayTranslator.RECORDED_PROTOCOL) {
+            if (clientProtocol > 0 && viaTranslator.needsTranslation(file, clientProtocol)) {
                 prepareTranslatedTransfer(player, file, clientProtocol);
                 return;
             }

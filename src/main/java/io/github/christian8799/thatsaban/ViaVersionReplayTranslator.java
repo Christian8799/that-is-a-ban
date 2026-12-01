@@ -66,6 +66,12 @@ final class ViaVersionReplayTranslator {
         }
     }
 
+    boolean needsTranslation(Path replay, int targetProtocol) throws IOException {
+        try (FlashbackContainer.Reader reader = FlashbackContainer.open(replay)) {
+            return reader.readMetadata().protocolVersion != targetProtocol;
+        }
+    }
+
     Path translate(Path source, int targetProtocol, UUID playerId, String playerName) throws Exception {
         Path directory = plugin.getDataFolder().toPath().resolve("translated-replays");
         Files.createDirectories(directory);
