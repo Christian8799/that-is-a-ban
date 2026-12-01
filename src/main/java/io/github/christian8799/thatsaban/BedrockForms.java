@@ -76,7 +76,8 @@ final class BedrockForms {
                     .invoke(builder, label, placeholder, "");
             Consumer<Object> resultHandler = response -> Bukkit.getScheduler().runTask(plugin, () -> {
                 try {
-                    Object value = response.getClass().getMethod("next").invoke(response);
+                    Class<?> responseType = Class.forName("org.geysermc.cumulus.response.CustomFormResponse", true, loader);
+                    Object value = responseType.getMethod("asInput").invoke(response);
                     callback.accept(value instanceof String text ? text : "");
                 } catch (ReflectiveOperationException ex) {
                     plugin.getLogger().warning("Could not read Bedrock report input: "
