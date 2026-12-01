@@ -6,7 +6,11 @@
 
 Neben der Layer-2-Verwaltung bietet das Plugin eine optionale, paketbasierte Admin-Beobachtung, eine lokale GeoIP-Regionsprüfung und – wenn ausdrücklich aktiviert – ein pseudonymisiertes Alt-Account-Netzwerk.
 
-## Player-GUI-Versionen\n\nSpieler können zwischen V1-Inventarmenüs und V2-Dialogen wählen. Reports, Account Network und Admin Spectator unterstützen beide GUI-Versionen. Nicht kompatible Clients verwenden automatisch V1. Details stehen in [Player GUI versions](docs/player-gui-settings.md).\n\n## Inhaltsverzeichnis
+## Player-GUI-Versionen
+
+Spieler können zwischen V1-Inventarmenüs und V2-Dialogen wählen. Reports, Account Network und Admin Spectator unterstützen beide GUI-Versionen. Nicht kompatible Clients verwenden automatisch V1. Details stehen in [Player GUI versions](docs/player-gui-settings.md).
+
+## Inhaltsverzeichnis
 
 - [Kompatibilität und optionale Plugins](#kompatibilität-und-optionale-plugins)
 - [Spieler-Reports und Replay-Clips](docs/REPORTS.md)
