@@ -16,15 +16,26 @@ final class ThatsABanCommand implements CommandExecutor, TabCompleter {
     private final ThatsABan plugin;
     private final LinkStore store;
     private final CommandExecutor delegate;
+    private final PlayerGuiSettings playerGuiSettings;
 
-    ThatsABanCommand(ThatsABan plugin, LinkStore store, CommandExecutor delegate) {
+    ThatsABanCommand(ThatsABan plugin, LinkStore store, CommandExecutor delegate,
+                     PlayerGuiSettings playerGuiSettings) {
         this.plugin = plugin;
         this.store = store;
         this.delegate = delegate;
+        this.playerGuiSettings = playerGuiSettings;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 1 && args[0].equalsIgnoreCase("settings")) {
+            if (!(sender instanceof org.bukkit.entity.Player player)) {
+                sender.sendMessage("This setting can only be opened in-game.");
+                return true;
+            }
+            playerGuiSettings.open(player);
+            return true;
+        }
         if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
             if (args.length != 1) {
                 sender.sendMessage(plugin.messages().get("reload-usage"));
@@ -45,6 +56,7 @@ final class ThatsABanCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             String prefix = args[0].toLowerCase(Locale.ROOT);
             List<String> suggestions = new ArrayList<>();
+            if ("settings".startsWith(prefix)) suggestions.add("settings");
             if (sender.hasPermission("thatsaban.admin") && "reload".startsWith(prefix)) {
                 suggestions.add("reload");
             }

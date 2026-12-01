@@ -14,6 +14,9 @@ commands:
   thatsaban:
     description: Privacy data export, account network, Layer 2 removal, and data deletion
     usage: /<command> <reload|info|network|unoffend|forget> [player|UUID] [depth|confirm]
+  playersettings:
+    description: Open personal GUI preferences
+    usage: /playersettings
   adminspec:
     description: Manage protected admin observation
     usage: /<command> <observe|menu|tp|offend|off|permanent> [player] [vanish]

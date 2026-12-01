@@ -33,10 +33,14 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
 
     private final ThatsABan plugin;
     private final ReportManager reports;
+    private final PlayerGuiSettings playerGuiSettings;
+    private final ReportsDialogRenderer dialogRenderer;
 
-    ReportsCommand(ThatsABan plugin, ReportManager reports) {
+    ReportsCommand(ThatsABan plugin, ReportManager reports, PlayerGuiSettings playerGuiSettings) {
         this.plugin = plugin;
         this.reports = reports;
+        this.playerGuiSettings = playerGuiSettings;
+        this.dialogRenderer = new ReportsDialogRenderer(plugin, reports);
     }
 
     @Override
@@ -47,8 +51,10 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         }
 
         if (args.length == 0 || (args.length == 1 && args[0].equalsIgnoreCase("list"))) {
-            if (sender instanceof Player player) openList(player, 0, Filter.OPEN);
-            else sendConsoleList(sender);
+            if (sender instanceof Player player) {
+                if (playerGuiSettings.shouldUseV2(player)) dialogRenderer.openList(player, 0);
+                else openList(player, 0, Filter.OPEN);
+            } else sendConsoleList(sender);
             return true;
         }
 
@@ -66,7 +72,8 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         }
 
         if (action.equals("view") && sender instanceof Player player) {
-            openDetails(player, entry);
+            if (playerGuiSettings.shouldUseV2(player)) dialogRenderer.openDetails(player, entry);
+            else openDetails(player, entry);
             return true;
         }
 

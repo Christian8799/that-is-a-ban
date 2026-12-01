@@ -16,6 +16,7 @@ public final class ThatsABan extends JavaPlugin {
     private ClipManager reportClipManager;
     private ReplayTransferBridge replayTransferBridge;
     private AccountNetworkMenu accountNetworkMenu;
+    private PlayerGuiSettings playerGuiSettings;
 
     @Override
     public void onEnable() {
@@ -25,7 +26,9 @@ public final class ThatsABan extends JavaPlugin {
         store = new LinkStore(this);
         store.load();
         store.startAutosave();
-        accountNetworkMenu = new AccountNetworkMenu(this, store);
+        playerGuiSettings = new PlayerGuiSettings(this);
+        accountNetworkMenu = new AccountNetworkMenu(this, store, playerGuiSettings);
+        registerCommand("playersettings", new PlayerSettingsCommand(playerGuiSettings));
 
         LuckPermsIntegration luckPerms = null;
         if (getServer().getPluginManager().isPluginEnabled("LuckPerms")) {
@@ -61,7 +64,7 @@ public final class ThatsABan extends JavaPlugin {
         org.bukkit.command.CommandExecutor privacyCommand = luckPerms == null
                 ? new PrivacyStoreCommand(this, store)
                 : luckPerms.privacyCommand();
-        registerCommand("thatsaban", new ThatsABanCommand(this, store, privacyCommand));
+        registerCommand("thatsaban", new ThatsABanCommand(this, store, privacyCommand, playerGuiSettings));
 
         if (luckPerms != null) {
             LuckPermsIntegration active = luckPerms;
@@ -82,7 +85,7 @@ public final class ThatsABan extends JavaPlugin {
         reportManager = new ReportManager(this, reportClipManager);
         getServer().getPluginManager().registerEvents(reportManager, this);
         registerCommand("report", new ReportCommand(reportManager));
-        ReportsCommand reportsCommand = new ReportsCommand(this, reportManager);
+        ReportsCommand reportsCommand = new ReportsCommand(this, reportManager, playerGuiSettings);
         registerCommand("reports", reportsCommand);
         getServer().getPluginManager().registerEvents(reportsCommand, this);
         reportManager.initialize();
@@ -162,8 +165,8 @@ public final class ThatsABan extends JavaPlugin {
             Class<?> type = Class.forName(getClass().getPackageName() + ".ProtocolLibFeatures",
                     true, getClass().getClassLoader());
             return (SpectatorIntegration) type
-                    .getDeclaredConstructor(ThatsABan.class, VanishIntegration.class)
-                    .newInstance(this, vanish);
+                    .getDeclaredConstructor(ThatsABan.class, VanishIntegration.class, PlayerGuiSettings.class)
+                    .newInstance(this, vanish, playerGuiSettings);
         } catch (java.lang.reflect.InvocationTargetException ex) {
             Throwable cause = ex.getCause();
             if (cause instanceof LinkageError error) throw error;

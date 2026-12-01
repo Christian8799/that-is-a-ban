@@ -30,14 +30,22 @@ final class AccountNetworkMenu implements Listener {
 
     private final ThatsABan plugin;
     private final LinkStore store;
+    private final PlayerGuiSettings guiSettings;
+    private final AccountNetworkDialogRenderer dialogRenderer;
 
-    AccountNetworkMenu(ThatsABan plugin, LinkStore store) {
+    AccountNetworkMenu(ThatsABan plugin, LinkStore store, PlayerGuiSettings guiSettings) {
         this.plugin = plugin;
         this.store = store;
+        this.guiSettings = guiSettings;
+        this.dialogRenderer = new AccountNetworkDialogRenderer(plugin, store);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     void open(Player viewer, UUID rootId, int depth) {
+        if (guiSettings.shouldUseV2(viewer)) {
+            dialogRenderer.open(viewer, rootId, depth);
+            return;
+        }
         if (!viewer.hasPermission("thatsaban.network") && !viewer.hasPermission("thatsaban.admin")) {
             viewer.sendMessage("Missing permission: thatsaban.network.");
             return;
