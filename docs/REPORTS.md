@@ -8,7 +8,8 @@ The server creates native Flashback `.flashback` replay files. These are not MP4
 
 - Paper 1.21.11 with Java 21, or Paper 26.3 with Java 25.
 - That'sABan with `reports.enabled: true`.
-- Staff client with the Flashback mod installed to view replay files.
+- Staff client with both the [Flashback mod](https://modrinth.com/mod/flashback) and the [That'sABan Replay Viewer](https://github.com/Christian8799/ThatsABan-ReplayViewer) Fabric mod installed.
+- Optional [ViaVersion](https://viaversion.com/) server plugin when staff need to open a replay on a different Minecraft protocol version. ViaVersion must support both the recorded server version and the staff client's version (for Minecraft 26.3, use a ViaVersion release that supports protocol 777).
 
 Replay capture is available on Paper 1.21.11 and Paper 26.3. Each version uses its own NMS adapter. Other server versions fail closed for replay capture instead of using an incompatible adapter.
 
@@ -53,13 +54,16 @@ The target must be online, packet capture must be installed, and an initial keyf
 | `/reports resolve <ID>` | Marks a report as resolved |
 | `/reports dismiss <ID>` | Dismisses a report |
 
-The replay path in `/reports view` is clickable to copy. Download the `.flashback` file from the server using normal server file access, then open it with the Flashback client mod. The replay is not streamed to the staff member's Minecraft client.
+Staff can request the replay directly from the report-details GUI when the That'sABan Replay Viewer client mod is installed. That'sABan streams the replay to the requesting client; manual server-file access is not required.
+
+When the requesting client uses a different protocol version from the recording, That'sABan uses the optional ViaVersion integration to translate the replay's configuration and gameplay packets before transfer. The original replay is never modified; the translated copy is temporary and is deleted after the transfer. Without ViaVersion, replay viewing is limited to clients using the same Minecraft protocol version as the recording.
 
 ## Permissions
 
 - `thatsaban.report` (default: true): submit player reports.
 - `thatsaban.reports` (default: op): list and manage reports.
 - `thatsaban.reports.notify` (default: op): receive new-report notifications.
+- `thatsaban.replay.view` (default: op): request replay files through the That'sABan Replay Viewer.
 
 ## Storage and privacy
 
