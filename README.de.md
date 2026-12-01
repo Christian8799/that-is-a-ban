@@ -43,6 +43,7 @@ Neben der Layer-2-Verwaltung bietet das Plugin eine optionale, paketbasierte Adm
 | LuckPerms | Optional, für Layer 2 erforderlich | Berechtigungsmarker, Layer-2-Nodes, /offend und LuckPerms-abhängige Datenschutzaktionen |
 | ProtocolLib 5.5.0-SNAPSHOT | Optional, für /adminspec erforderlich | Paketübersetzung für die geschützte Admin-Beobachtung · [Server-JAR herunterladen](https://github.com/dmulloy2/ProtocolLib/releases/download/dev-build/ProtocolLib.jar) |
 | SuperVanish | Optional | Expliziter Vanish-Modus und Vanish-Durchsetzung permanenter Admin-Accounts |
+| ViaVersion | Optional; für 1.21.11-Replays auf anderen unterstützten Client-Versionen erforderlich | Übersetzt Replay-Pakete für die Minecraft-Version des anfragenden Staff-Clients |
 | Flashback-Replay-Engine | Direkt in That'sABan integriert; kein separates Server-Plugin erforderlich | Speichert `.flashback`-Beweisclips für Spieler-Reports; Staff benötigt die Flashback-Client-Mod |
 | IP2Location LITE DB3 BIN (IPv6) | Externe Datei, optional für den restlichen Pluginbetrieb | Lokaler Country-/Region-Filter |
 | GrimAC, CheatDetector | Optionale Integrationen | In der Standardkonfiguration für Layer 1 aufgeführt |
@@ -61,7 +62,7 @@ Die optionalen Plugins werden nicht in die That'sABan-JAR eingebettet. Fehlt ein
 1. Paper 1.21.11 mit Java 21 oder Paper 26.3 mit Java 25 installieren.
 2. Die That'sABan-JAR in den Ordner plugins legen und den Server einmal starten. Dadurch wird plugins/ThatsABan/config.yml angelegt.
 3. Server stoppen und config.yml nach Bedarf anpassen.
-4. Für Layer 2 LuckPerms installieren. Für /adminspec die [ProtocolLib-5.5.0-SNAPSHOT-Server-JAR](https://github.com/dmulloy2/ProtocolLib/releases/download/dev-build/ProtocolLib.jar) herunterladen und installieren.
+4. Für Layer 2 LuckPerms installieren. Für /adminspec die [ProtocolLib-5.5.0-SNAPSHOT-Server-JAR](https://github.com/dmulloy2/ProtocolLib/releases/download/dev-build/ProtocolLib.jar) herunterladen und installieren. Für versionsübergreifende Replay-Wiedergabe zusätzlich [ViaVersion](https://viaversion.com/) installieren.
 5. Wenn der Country-/Region-Filter verwendet werden soll, die IP2Location-Datenbank wie unter [GeoIP-Datenbank installieren](#geoip-datenbank-installieren) beschrieben ablegen.
 6. Server starten und die Startmeldungen auf deaktivierte optionale Funktionen oder fehlende Integrationen prüfen.
 7. Permissions gezielt an Staff vergeben. Die vollständige Liste steht unter [Permissions](#permissions).

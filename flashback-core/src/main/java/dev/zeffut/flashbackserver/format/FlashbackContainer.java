@@ -35,6 +35,14 @@ public final class FlashbackContainer {
             putEntry(name, data);
         }
 
+        /** Writes an additional archive entry while preserving its original name and bytes. */
+        public void writeEntry(String name, byte[] data) throws IOException {
+            if ("metadata.json".equals(name)) {
+                throw new IOException("metadata.json must be written with writeMetadata().");
+            }
+            putEntry(name, data);
+        }
+
         private void putEntry(String name, byte[] data) throws IOException {
             zip.putNextEntry(new ZipEntry(name));
             zip.write(data);
@@ -63,6 +71,9 @@ public final class FlashbackContainer {
         }
 
         public byte[] readChunk(String name) throws IOException { return read(name); }
+
+        /** Reads an additional archive entry, subject to the same size limit as replay chunks. */
+        public byte[] readEntry(String name) throws IOException { return read(name); }
 
         private byte[] read(String name) throws IOException {
             ZipEntry entry = zip.getEntry(name);
