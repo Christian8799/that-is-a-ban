@@ -21,10 +21,6 @@ commands:
     description: Manage protected admin observation
     usage: /<command> <observe|menu|tp|offend|off|permanent> [player] [vanish]
     permission: thatsaban.spectator
-  report:
-    description: Report a player and save a replay clip
-    usage: /<command> <player> <reason>
-    permission: thatsaban.report
   reports:
     description: View and manage player reports
     usage: /<command> [list|view|offend|resolve|dismiss] [ID]
