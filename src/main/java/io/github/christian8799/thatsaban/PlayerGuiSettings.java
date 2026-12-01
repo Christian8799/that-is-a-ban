@@ -102,4 +102,5 @@ final class PlayerGuiSettings implements Listener {
         }
         // Without ViaVersion, a direct connection uses the server's 1.21.11+ protocol.
         return true;
-    }}
+    }
+}
