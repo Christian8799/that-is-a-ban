@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Locale;
 
 final class ReportCommand implements CommandExecutor, TabCompleter {
+    private static final String REASON_SUGGESTION = "Reason";
+
     private final ReportManager reports;
 
     ReportCommand(ReportManager reports) {
@@ -47,12 +49,24 @@ final class ReportCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1 || !sender.hasPermission("thatsaban.report")) return List.of();
-        String prefix = args[0].toLowerCase(Locale.ROOT);
-        return Bukkit.getOnlinePlayers().stream()
-                .filter(player -> !(sender instanceof Player p) || !p.getUniqueId().equals(player.getUniqueId()))
-                .map(Player::getName)
-                .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
-                .toList();
+        if (!sender.hasPermission("thatsaban.report")) return List.of();
+
+        if (args.length == 1) {
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            return Bukkit.getOnlinePlayers().stream()
+                    .filter(player -> !(sender instanceof Player p) || !p.getUniqueId().equals(player.getUniqueId()))
+                    .map(Player::getName)
+                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
+        }
+
+        if (args.length == 2 && REASON_SUGGESTION.toLowerCase(Locale.ROOT)
+                .startsWith(args[1].toLowerCase(Locale.ROOT))) {
+            return List.of(REASON_SUGGESTION);
+        }
+
+        // The reason is free text. Do not interfere with typing multi-word reasons.
+        return List.of();
     }
 }
