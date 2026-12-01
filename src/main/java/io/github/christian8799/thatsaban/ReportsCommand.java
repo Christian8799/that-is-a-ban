@@ -3,7 +3,6 @@ package io.github.christian8799.thatsaban;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
@@ -17,14 +16,11 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -134,9 +130,9 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
 
         MenuHolder holder = new MenuHolder(MenuType.LIST, page, filter, null);
         Inventory inventory = Bukkit.createInventory(holder, 54,
-                Component.text("Player reports · " + filter.title + " · " + (page + 1) + "/" + pages,
-                        NamedTextColor.DARK_AQUA));
+                MenuUi.title("REPORTS · " + filter.title.toUpperCase(Locale.ROOT) + " · " + (page + 1) + "/" + pages));
         holder.inventory = inventory;
+        MenuUi.fill(inventory);
 
         inventory.setItem(4, item(Material.WRITABLE_BOOK, "§6§lReport management",
                 "§7Select, review, and manage reports.",
@@ -203,8 +199,9 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
     private void openDetails(Player player, ReportManager.ReportEntry entry) {
         MenuHolder holder = new MenuHolder(MenuType.DETAIL, 0, Filter.OPEN, entry.id());
         Inventory inventory = Bukkit.createInventory(holder, 54,
-                Component.text("Report #" + entry.id(), NamedTextColor.DARK_AQUA));
+                MenuUi.title("REPORT #" + entry.id()));
         holder.inventory = inventory;
+        MenuUi.fill(inventory);
 
         inventory.setItem(4, item(Material.PLAYER_HEAD, "§6§l" + safeLegacyText(entry.targetName()),
                 "§7Player UUID: §f" + entry.targetId(),
@@ -362,19 +359,6 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         }
     }
 
-    private ItemStack item(Material material, String name, String... loreLines) {
-        ItemStack stack = new ItemStack(material);
-        ItemMeta meta = stack.getItemMeta();
-        meta.displayName(LegacyComponentSerializer.legacySection().deserialize(name));
-        List<Component> lore = new ArrayList<>();
-        for (String line : loreLines) {
-            lore.add(LegacyComponentSerializer.legacySection().deserialize(line));
-        }
-        meta.lore(lore);
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-        stack.setItemMeta(meta);
-        return stack;
-    }
 
     private static String statusLegacyColor(ReportManager.Status status) {
         return switch (status) {
