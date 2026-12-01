@@ -179,7 +179,7 @@ final class PlayerReportGui implements Listener {
     // Java V2: native Paper Dialog player selection and text input.
     private void openDialogPlayers(Player player, int requestedPage) {
         if (!canReport(player)) return;
-        List<Player> online = candidates(player);
+        List<? extends Player> online = candidates(player);
         int pages = Math.max(1, (online.size() + DIALOG_PAGE_SIZE - 1) / DIALOG_PAGE_SIZE);
         int page = Math.max(0, Math.min(requestedPage, pages - 1));
         List<ActionButton> actions = new ArrayList<>();
