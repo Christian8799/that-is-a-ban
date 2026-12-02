@@ -1,5 +1,5 @@
 # that-s-a-ban configuration
-config-version: 7
+config-version: 9
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -21,6 +21,30 @@ reports:
   max-buffer-megabytes-per-player: 64
   # Delete replay files for closed/failed reports after this many days; 0 disables cleanup.
   replay-retention-days: 0
+
+# GrimAC integration: save a replay clip (as a report by "GrimAC") when Grim flags a player.
+# Requires GrimAC and reports.enabled. Grim can flag many times per second, so the limits below apply.
+grim:
+  enabled: true
+  # Only flags that bring the check to at least this violation level start a clip (or a honeypot).
+  min-violations: 1
+  # Immediate mode only (honeypot disabled): minimum seconds between two clips of the same player.
+  cooldown-seconds: 60
+  # Maximum automatic clips (honeypot observations) per hour on the whole server (0 = unlimited).
+  max-clips-per-hour: 60
+  # Check names (as in Grim alerts, e.g. "Reach") that never start a clip.
+  ignored-checks: []
+  # Tell staff with thatsaban.reports(.notify) in chat when an observation starts and a clip was saved.
+  notify-staff: true
+  # Honeypot: the first flag of a player does NOT stop him. For observe-seconds Grim ignores all of his
+  # flags (no setbacks, no punishment) so the clip shows the cheating. Then the clip is saved, Grim
+  # enforces normally again, and the honeypot arms again for that player after rearm-hours.
+  # Set enabled: false to save the clip immediately at the first flag and let Grim act as usual.
+  honeypot:
+    enabled: true
+    # Must not exceed reports.clip-window-seconds (the clip holds one to two windows of history).
+    observe-seconds: 60
+    rearm-hours: 3
 
 privacy:
   # Optional absolute path outside the plugin directory; empty = plugins/ThatsABan/ip-hmac.key.

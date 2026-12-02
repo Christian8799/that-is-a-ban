@@ -1,0 +1,148 @@
+package io.github.christian8799.thatsaban;
+
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Decides which GrimAC flags may start an automatic replay clip. It has no Bukkit dependency and
+ * is called concurrently from Grim's netty threads, so it must stay cheap and thread-safe.
+ *
+ * <p>Grim can flag a player many times per second. Without limits every flag would create a
+ * report and a multi-megabyte replay file, which is why a per-player cooldown and a server-wide
+ * hourly cap apply.
+ */
+final class GrimFlagPolicy {
+    private static final long HOUR_MILLIS = 3_600_000L;
+
+    /**
+     * @param minViolations  violation level (after the flag) a check must reach
+     * @param cooldownMillis minimum time between two clips of the same player
+     * @param maxPerHour     server-wide cap per hour; 0 = unlimited
+     * @param ignoredChecks  lower-case check names that never trigger a clip
+     */
+    record Settings(boolean enabled, double minViolations, long cooldownMillis,
+                    int maxPerHour, Set<String> ignoredChecks) {
+        static Settings disabled() {
+            return new Settings(false, 1.0, 60_000L, 60, Set.of());
+        }
+    }
+
+    private volatile Settings settings = Settings.disabled();
+    private final ConcurrentHashMap<UUID, Long> lastTrigger = new ConcurrentHashMap<>();
+    private final Object windowLock = new Object();
+    private long windowStartMillis;
+    private int windowCount;
+
+    void update(Settings next) {
+        this.settings = next;
+    }
+
+    Settings settings() {
+        return settings;
+    }
+
+    static Set<String> normalizeCheckNames(Iterable<String> names) {
+        Set<String> result = new HashSet<>();
+        for (String name : names) {
+            if (name != null && !name.isBlank()) {
+                result.add(name.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        return Set.copyOf(result);
+    }
+
+    /**
+     * @param violationsAfterFlag the check's violation level including the flag being reported
+     * @return true if this flag may start a clip. A true result consumes the player's cooldown and
+     *         one slot of the hourly cap; call {@link #refund} if no clip could be started.
+     */
+    boolean shouldTrigger(UUID player, String checkName, double violationsAfterFlag, long nowMillis) {
+        Settings current = settings;
+        if (player == null || !eligible(checkName, violationsAfterFlag)) {
+            return false;
+        }
+        boolean[] allowed = {false};
+        lastTrigger.compute(player, (id, last) -> {
+            if (last != null && nowMillis - last < current.cooldownMillis()) {
+                return last;
+            }
+            if (!takeGlobalSlot(current.maxPerHour(), nowMillis)) {
+                return last;
+            }
+            allowed[0] = true;
+            return nowMillis;
+        });
+        return allowed[0];
+    }
+
+    /** Stateless filter: enabled, not an ignored check, and the violation level is high enough. */
+    boolean eligible(String checkName, double violationsAfterFlag) {
+        Settings current = settings;
+        if (!current.enabled()) {
+            return false;
+        }
+        if (checkName != null && current.ignoredChecks().contains(checkName.toLowerCase(Locale.ROOT))) {
+            return false;
+        }
+        return violationsAfterFlag >= current.minViolations();
+    }
+
+    /** Gives back the cooldown and hourly slot of a trigger whose clip could not be started. */
+    void refund(UUID player) {
+        if (lastTrigger.remove(player) != null) {
+            synchronized (windowLock) {
+                if (windowCount > 0) {
+                    windowCount--;
+                }
+            }
+        }
+    }
+
+    /** Forget a player who left, so the map cannot grow without bound. */
+    void forget(UUID player) {
+        lastTrigger.remove(player);
+    }
+
+    private boolean takeGlobalSlot(int maxPerHour, long nowMillis) {
+        if (maxPerHour <= 0) {
+            return true;
+        }
+        synchronized (windowLock) {
+            if (nowMillis - windowStartMillis >= HOUR_MILLIS || nowMillis < windowStartMillis) {
+                windowStartMillis = nowMillis;
+                windowCount = 0;
+            }
+            if (windowCount >= maxPerHour) {
+                return false;
+            }
+            windowCount++;
+            return true;
+        }
+    }
+
+    /** One-line report reason: the check, its violation level and the sanitized verbose text. */
+    static String buildReason(String checkName, double violations, String verbose, int maxLength) {
+        String check = checkName == null || checkName.isBlank() ? "unknown check" : clean(checkName);
+        String vl = violations == Math.rint(violations)
+                ? Long.toString((long) violations)
+                : String.format(Locale.ROOT, "%.1f", violations);
+        StringBuilder text = new StringBuilder("GrimAC: ").append(check).append(" (VL ").append(vl).append(')');
+        String detail = verbose == null ? "" : clean(verbose);
+        if (!detail.isEmpty()) {
+            text.append(" - ").append(detail);
+        }
+        int limit = Math.max(1, maxLength);
+        if (text.length() > limit) {
+            return limit == 1 ? text.substring(0, 1) : text.substring(0, limit - 1) + "…";
+        }
+        return text.toString();
+    }
+
+    /** Strips control characters and section signs and collapses whitespace. */
+    static String clean(String value) {
+        return value.replaceAll("[\\p{Cntrl}§]", " ").replaceAll("\\s+", " ").trim();
+    }
+}

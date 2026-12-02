@@ -158,6 +158,18 @@ reports:
   max-buffer-megabytes-per-player: 64
   replay-retention-days: 0
 
+grim:
+  enabled: true
+  min-violations: 1
+  cooldown-seconds: 60
+  max-clips-per-hour: 60
+  ignored-checks: []
+  notify-staff: true
+  honeypot:
+    enabled: true
+    observe-seconds: 60
+    rearm-hours: 3
+
 privacy:
   # Optional absolute path outside the plugin folder; empty = plugins/ThatsABan/ip-hmac.key.
   # THATSABAN_HMAC_KEY_PATH environment variable takes precedence.
@@ -235,6 +247,15 @@ messages:
 | `reports.clip-window-seconds` | `60` | Rolling replay keyframe interval in seconds (1–600). Restart required after changes. |
 | `reports.max-buffer-megabytes-per-player` | `64` | Upper bound for one player's rolling replay packet buffer (2–1024 MB). At the limit a new keyframe segment starts early, keeping memory bounded at the cost of shorter clips. |
 | `reports.replay-retention-days` | `0` | Deletes replay files for resolved, dismissed and failed reports after this many days (0 = never, maximum 3650). Open reports are never deleted. |
+| `grim.enabled` | `true` | Saves a replay clip as a report by `GrimAC` when GrimAC flags a player. Needs GrimAC and `reports.enabled`; first activation after startup needs a restart. |
+| `grim.min-violations` | `1` | A flag only starts a clip once the check's violation level, including this flag, reaches this value. |
+| `grim.cooldown-seconds` | `60` | Honeypot off only: minimum time between two automatic clips of the same player. |
+| `grim.max-clips-per-hour` | `60` | Server-wide cap for automatic clips (honeypot observations) per hour (0 = unlimited). |
+| `grim.ignored-checks` | empty | Grim check names (for example `Timer`, case-insensitive) that never start a clip. |
+| `grim.notify-staff` | `true` | Tells staff with `thatsaban.reports(.notify)` in chat when an observation starts and when an automatic clip was saved. |
+| `grim.honeypot.enabled` | `true` | The first flag of a player does not stop him: for `observe-seconds` GrimAC ignores his flags (no setbacks, no punishment) so the clip shows the cheating. Then the clip is saved and GrimAC enforces normally again. `false` saves the clip immediately and lets GrimAC act as usual. |
+| `grim.honeypot.observe-seconds` | `60` | Length of the observation. Capped at `reports.clip-window-seconds`, because the clip holds one to two windows of history. |
+| `grim.honeypot.rearm-hours` | `3` | How long GrimAC enforces normally for that player before the honeypot arms again for him. |
 | `privacy.hmac-key-path` | empty | Optional absolute path for the HMAC secret. Empty uses `plugins/ThatsABan/ip-hmac.key`. |
 | `THATSABAN_HMAC_KEY_PATH` | unset | Environment variable overriding `privacy.hmac-key-path`. Use an absolute path to store the key outside the plugin folder. |
 | `privacy.audit-logging` | `false` | Logs successful `/offend` actions with actor and target UUIDs only; no player names or IP addresses. |

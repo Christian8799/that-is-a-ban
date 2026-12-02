@@ -15,6 +15,7 @@ public final class ThatsABan extends JavaPlugin {
     private ReportManager reportManager;
     private ClipManager reportClipManager;
     private ReplayTransferBridge replayTransferBridge;
+    private GrimFlagIntegration grimFlagIntegration;
     private AccountNetworkMenu accountNetworkMenu;
     private PlayerGuiSettings playerGuiSettings;
 
@@ -89,6 +90,9 @@ public final class ThatsABan extends JavaPlugin {
         registerCommand("reports", reportsCommand);
         getServer().getPluginManager().registerEvents(reportsCommand, this);
         reportManager.initialize();
+        grimFlagIntegration = new GrimFlagIntegration(this, reportManager);
+        getServer().getPluginManager().registerEvents(grimFlagIntegration, this);
+        grimFlagIntegration.registerWithRetry();
         replayTransferBridge = new ReplayTransferBridge(this, reportManager);
         replayTransferBridge.enable();
 
@@ -283,6 +287,21 @@ public final class ThatsABan extends JavaPlugin {
             }
             version = 7;
         }
+        if (version < 8) {
+            if (!getConfig().contains("grim.enabled")) getConfig().set("grim.enabled", true);
+            if (!getConfig().contains("grim.min-violations")) getConfig().set("grim.min-violations", 1);
+            if (!getConfig().contains("grim.cooldown-seconds")) getConfig().set("grim.cooldown-seconds", 60);
+            if (!getConfig().contains("grim.max-clips-per-hour")) getConfig().set("grim.max-clips-per-hour", 60);
+            if (!getConfig().contains("grim.ignored-checks")) getConfig().set("grim.ignored-checks", List.of());
+            if (!getConfig().contains("grim.notify-staff")) getConfig().set("grim.notify-staff", true);
+            version = 8;
+        }
+        if (version < 9) {
+            if (!getConfig().contains("grim.honeypot.enabled")) getConfig().set("grim.honeypot.enabled", true);
+            if (!getConfig().contains("grim.honeypot.observe-seconds")) getConfig().set("grim.honeypot.observe-seconds", 60);
+            if (!getConfig().contains("grim.honeypot.rearm-hours")) getConfig().set("grim.honeypot.rearm-hours", 3);
+            version = 9;
+        }
         setEnglishMessageDefaults();
         setGermanMessageDefaults();
         getConfig().set("config-version", version);
@@ -366,6 +385,7 @@ public final class ThatsABan extends JavaPlugin {
     @Override
     public void onDisable() {
         if (spectatorFeature != null) spectatorFeature.shutdown();
+        if (grimFlagIntegration != null) grimFlagIntegration.shutdown();
         if (replayTransferBridge != null) replayTransferBridge.shutdown();
         if (reportManager != null) reportManager.shutdown();
         if (reportClipManager != null) reportClipManager.disarmAll();
@@ -388,6 +408,7 @@ public final class ThatsABan extends JavaPlugin {
 
     void reloadConfiguration(org.bukkit.command.CommandSender sender) {
         reloadConfig();
+        if (grimFlagIntegration != null) grimFlagIntegration.reload();
         sender.sendMessage(messages.get("reload-success"));
 
         List<String> missing = new java.util.ArrayList<>();

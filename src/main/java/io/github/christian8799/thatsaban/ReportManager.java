@@ -43,6 +43,10 @@ import java.util.logging.Level;
 final class ReportManager implements Listener {
     enum Status { CAPTURING, OPEN, FAILED, RESOLVED, DISMISSED }
 
+    /** Reporter identity of reports that an anti-cheat created automatically. */
+    static final UUID AUTOMATIC_REPORTER_ID = new UUID(0L, 0L);
+    static final String AUTOMATIC_REPORTER_NAME = "GrimAC";
+
     static final class ReportEntry {
         private final String id;
         private final UUID reporterId;
@@ -80,10 +84,10 @@ final class ReportManager implements Listener {
 
     private final ThatsABan plugin;
     private final ClipManager clips;
-    private boolean clipCaptureAvailable;
+    private volatile boolean clipCaptureAvailable;
     private final File storageFile;
     private final Map<String, ReportEntry> reports = new LinkedHashMap<>();
-    private boolean storageWriteBlocked;
+    private volatile boolean storageWriteBlocked;
     private boolean permissionWarningLogged;
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<String, CompletableFuture<Path>> pendingSaves = new ConcurrentHashMap<>();
@@ -186,23 +190,92 @@ final class ReportManager implements Listener {
             return false;
         }
 
+        ReportEntry entry = createReport(reporter.getUniqueId(), reporter.getName(), reporter, target, reason, now);
+        if (entry == null) return false;
+        cooldowns.put(reporter.getUniqueId(), now);
+
+        if (!startClip(entry, reporter, target)) return false;
+
+        reporter.sendMessage(Component.text("Creating report…", NamedTextColor.YELLOW));
+        return true;
+    }
+
+    /**
+     * Creates a report on behalf of an anti-cheat and starts its evidence clip. Main thread only.
+     * Returns false, without any player-visible message, if no clip could be started, for example
+     * because the target's replay buffer is not ready yet.
+     */
+    boolean submitAutomatic(Player target, String reason) {
+        if (storageWriteBlocked || !clipCaptureAvailable
+                || !plugin.getConfig().getBoolean("reports.enabled", true)) {
+            return false;
+        }
+        try {
+            if (!clips.isArmed(target) || !clips.isReady(target)) return false;
+        } catch (RuntimeException | LinkageError ex) {
+            return false;
+        }
+        int maxLength = Math.max(1,
+                Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
+        String limited = reason.length() > maxLength ? reason.substring(0, maxLength) : reason;
+        ReportEntry entry = createReport(AUTOMATIC_REPORTER_ID, AUTOMATIC_REPORTER_NAME, null,
+                target, limited, System.currentTimeMillis());
+        return entry != null && startClip(entry, null, target);
+    }
+
+    /**
+     * True if a clip of this player could be saved right now. Safe to call from any thread (it only
+     * reads volatile flags and concurrent state); used by anti-cheat integrations that must decide
+     * on their own thread.
+     */
+    boolean canRecord(UUID playerId) {
+        if (storageWriteBlocked || !clipCaptureAvailable) return false;
+        try {
+            return clips.isReady(playerId);
+        } catch (RuntimeException | LinkageError ex) {
+            return false;
+        }
+    }
+
+    /** Sends a one-line message to staff with report permissions and to the console. Main thread. */
+    void notifyStaffText(String text) {
+        broadcastToStaff(Component.text("[Honeypot] ", NamedTextColor.GOLD)
+                .append(Component.text(text, NamedTextColor.YELLOW)));
+    }
+
+    private boolean isAutomatic(ReportEntry entry) {
+        return AUTOMATIC_REPORTER_ID.equals(entry.reporterId);
+    }
+
+    /** Persists a new CAPTURING report. Returns null (after telling {@code reporter}) if that failed. */
+    private ReportEntry createReport(UUID reporterId, String reporterName, Player reporter,
+                                     Player target, String reason, long now) {
         String id;
         do {
             id = UUID.randomUUID().toString().substring(0, 8).toLowerCase(Locale.ROOT);
         } while (reports.containsKey(id));
 
         final String reportId = id;
-        ReportEntry entry = new ReportEntry(reportId, reporter.getUniqueId(), reporter.getName(),
+        ReportEntry entry = new ReportEntry(reportId, reporterId, reporterName,
                 target.getUniqueId(), target.getName(), reason, now, Status.CAPTURING, null);
         reports.put(reportId, entry);
         if (!save()) {
             reports.remove(reportId);
-            reporter.sendMessage(Component.text("The report could not be saved permanently. Please notify the staff team.",
-                    NamedTextColor.RED));
-            return false;
+            if (reporter != null) {
+                reporter.sendMessage(Component.text("The report could not be saved permanently. Please notify the staff team.",
+                        NamedTextColor.RED));
+            }
+            return null;
         }
-        cooldowns.put(reporter.getUniqueId(), now);
+        return entry;
+    }
 
+    /**
+     * Starts the asynchronous replay write for a persisted report. {@code reporter} is null for
+     * automatic reports. Returns false if the write could not even be started.
+     */
+    private boolean startClip(ReportEntry entry, Player reporter, Player target) {
+        final String reportId = entry.id;
         Path output = plugin.getDataFolder().toPath().resolve("reports")
                 .resolve(reportId + "-" + safeFileName(target.getName()) + ".flashback")
                 .toAbsolutePath().normalize();
@@ -218,19 +291,19 @@ final class ReportManager implements Listener {
                     // During shutdown, shutdown() waits for this future and applies its result.
                 }
             });
+            return true;
         } catch (RuntimeException | IOException ex) {
             entry.status = Status.FAILED;
             save();
-            notifyStaff(entry);
-            reporter.sendMessage(Component.text("The report was created, but the replay could not be started.",
-                    NamedTextColor.RED));
+            notifyStaffIfWanted(entry);
+            if (reporter != null) {
+                reporter.sendMessage(Component.text("The report was created, but the replay could not be started.",
+                        NamedTextColor.RED));
+            }
             plugin.getLogger().warning("Replay recording for report " + reportId + " failed: "
                     + ex.getClass().getSimpleName());
             return false;
         }
-
-        reporter.sendMessage(Component.text("Creating report…", NamedTextColor.YELLOW));
-        return true;
     }
 
     private void finishReport(String reportId, Player reporter, Path path, Throwable error) {
@@ -238,14 +311,14 @@ final class ReportManager implements Listener {
         ReportEntry current = applyResult(reportId, path, error);
         if (current == null) return;
         if (current.status == Status.FAILED) {
-            if (reporter.isOnline()) reporter.sendMessage(Component.text("Report #" + reportId
+            if (reporter != null && reporter.isOnline()) reporter.sendMessage(Component.text("Report #" + reportId
                     + " was created, but the replay could not be saved. Please notify the staff team.",
                     NamedTextColor.RED));
-        } else if (reporter.isOnline()) {
+        } else if (reporter != null && reporter.isOnline()) {
             reporter.sendMessage(Component.text("Report #" + reportId
                     + " was created. The staff team has been notified.", NamedTextColor.GREEN));
         }
-        notifyStaff(current);
+        notifyStaffIfWanted(current);
         save();
     }
 
@@ -350,11 +423,23 @@ final class ReportManager implements Listener {
         return deleted;
     }
 
+    private void notifyStaffIfWanted(ReportEntry entry) {
+        // Automatic reports can be frequent; staff may turn their chat notification off.
+        if (isAutomatic(entry) && !plugin.getConfig().getBoolean("grim.notify-staff", true)) return;
+        notifyStaff(entry);
+    }
+
     private void notifyStaff(ReportEntry entry) {
+        String summary = isAutomatic(entry)
+                ? entry.targetName + " was flagged by " + entry.reporterName + "; a replay clip was saved. "
+                : entry.targetName + " was reported by " + entry.reporterName + " .";
         Component message = Component.text("[Report #" + entry.id + "] ", NamedTextColor.GOLD)
-                .append(Component.text(entry.targetName + " was reported by " + entry.reporterName + " .",
-                        NamedTextColor.YELLOW))
+                .append(Component.text(summary, NamedTextColor.YELLOW))
                 .append(Component.text("/reports view " + entry.id, NamedTextColor.AQUA));
+        broadcastToStaff(message);
+    }
+
+    private void broadcastToStaff(Component message) {
         for (Player staff : Bukkit.getOnlinePlayers()) {
             if (staff.hasPermission("thatsaban.reports.notify")
                     || staff.hasPermission("thatsaban.reports")) {

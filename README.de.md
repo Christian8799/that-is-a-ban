@@ -135,6 +135,18 @@ reports:
   max-buffer-megabytes-per-player: 64
   replay-retention-days: 0
 
+grim:
+  enabled: true
+  min-violations: 1
+  cooldown-seconds: 60
+  max-clips-per-hour: 60
+  ignored-checks: []
+  notify-staff: true
+  honeypot:
+    enabled: true
+    observe-seconds: 60
+    rearm-hours: 3
+
 privacy:
   # Optionaler absoluter Pfad außerhalb des Plugin-Ordners; leer = plugins/ThatsABan/ip-hmac.key.
   # Umgebungsvariable THATSABAN_HMAC_KEY_PATH hat Vorrang.
@@ -221,6 +233,15 @@ Die Marker- und Exempt-Permissions müssen in LuckPerms entsprechend deiner Grup
 
 | Schlüssel | Standard | Bedeutung und zulässige Werte |
 |---|---|---|
+| grim.enabled | true | Speichert bei einem GrimAC-Flag einen Replay-Clip als Report von `GrimAC`. Benötigt GrimAC und `reports.enabled`; die erste Aktivierung nach dem Start erfordert einen Neustart. |
+| grim.min-violations | 1 | Ein Flag startet erst dann einen Clip, wenn das Violation-Level des Checks (inklusive dieses Flags) diesen Wert erreicht. |
+| grim.cooldown-seconds | 60 | Nur bei ausgeschaltetem Honeypot: Mindestabstand zwischen zwei automatischen Clips desselben Spielers. |
+| grim.max-clips-per-hour | 60 | Serverweite Obergrenze für automatische Clips (Honeypot-Beobachtungen) pro Stunde (0 = unbegrenzt). |
+| grim.ignored-checks | leer | Grim-Check-Namen (z. B. `Timer`, Groß-/Kleinschreibung egal), die nie einen Clip auslösen. |
+| grim.notify-staff | true | Benachrichtigt Teammitglieder mit `thatsaban.reports(.notify)` im Chat, wenn eine Beobachtung beginnt und wenn ein automatischer Clip gespeichert wurde. |
+| grim.honeypot.enabled | true | Das erste Flag eines Spielers stoppt ihn nicht: Für `observe-seconds` ignoriert GrimAC seine Flags (keine Setbacks, keine Strafe), damit der Clip das Cheaten zeigt. Danach wird der Clip gespeichert und GrimAC greift wieder normal ein. `false` speichert den Clip sofort und lässt GrimAC wie gewohnt eingreifen. |
+| grim.honeypot.observe-seconds | 60 | Dauer der Beobachtung. Auf `reports.clip-window-seconds` begrenzt, weil der Clip ein bis zwei Fenster Vorgeschichte enthält. |
+| grim.honeypot.rearm-hours | 3 | So lange greift GrimAC für diesen Spieler normal ein, bevor der Honeypot für ihn wieder scharf wird. |
 | privacy.hmac-key-path | leer | Optionaler absoluter Dateipfad für den geheimen HMAC-Schlüssel. Leer bedeutet plugins/ThatsABan/ip-hmac.key. |
 | THATSABAN_HMAC_KEY_PATH | nicht gesetzt | Umgebungsvariable, die privacy.hmac-key-path übersteuert. Verwende einen absoluten Pfad außerhalb des Plugin-Ordners, wenn du den Schlüssel getrennt ablegen möchtest. |
 | privacy.audit-logging | false | Bei true protokolliert das Plugin erfolgreiche /offend-Einstufungen mit der UUID des ausführenden Staff-Accounts (oder CONSOLE) und der Ziel-UUID. Spielernamen und IP-Adressen werden dabei nicht in diese Audit-Einträge geschrieben. |
