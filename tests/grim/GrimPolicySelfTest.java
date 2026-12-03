@@ -69,6 +69,15 @@ public final class GrimPolicySelfTest {
         p.refund(refunded, refundedToken);
         check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t), "refund also returns the hourly slot");
 
+        // A quit may clear the per-player cooldown before the queued main-thread task can refund.
+        p = policy(true, 1.0, 0L, 1);
+        UUID disconnected = UUID.randomUUID();
+        long disconnectedToken = p.reserveTrigger(disconnected, "Reach", 1.0, t);
+        p.forget(disconnected);
+        p.refund(disconnected, disconnectedToken);
+        check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t),
+                "a failed clip still returns its hourly slot after the player disconnects");
+
         // Same-millisecond triggers with zero cooldown still have distinct rollback tokens.
         p = policy(true, 1.0, 0L, 0);
         long firstToken = p.reserveTrigger(a, "Reach", 1.0, t);
