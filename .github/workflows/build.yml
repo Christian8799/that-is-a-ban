@@ -17,6 +17,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  grim-policy-test:
+    # The rate-limit and honeypot rules for automatic GrimAC clips have no Bukkit dependency,
+    # so a plain JDK can test them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Run GrimAC clip policy and honeypot self-tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/grim-policy-test
+          javac -Xlint:all -d build/grim-policy-test \
+            src/main/java/io/github/christian8799/thatsaban/GrimFlagPolicy.java \
+            src/main/java/io/github/christian8799/thatsaban/GrimHoneypot.java \
+            tests/grim/GrimPolicySelfTest.java \
+            tests/grim/GrimHoneypotSelfTest.java
+          java -cp build/grim-policy-test io.github.christian8799.thatsaban.GrimPolicySelfTest
+          java -cp build/grim-policy-test io.github.christian8799.thatsaban.GrimHoneypotSelfTest
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -190,6 +213,21 @@ jobs:
           JAVA25_HOME: ${{ steps.jdk25.outputs.path }}
         run: |
           set -euo pipefail
+
+          # Enable the optional integration only in this isolated CI server. The plugin defaults
+          # to disabled for real installations; this verifies the real GrimAPI subscription path.
+          mkdir -p plugins/ThatsABan
+          cat > plugins/ThatsABan/config.yml <<'EOF'
+          config-version: 9
+          reports:
+            enabled: true
+            clip-window-seconds: 60
+          grim:
+            enabled: true
+            honeypot:
+              enabled: false
+          EOF
+
           "$JAVA25_HOME/bin/java" -Xms1G -Xmx2G -jar paper.jar --nogui > server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
@@ -210,7 +248,16 @@ jobs:
           grep -q "Done (" server.log
           grep -q "Embedded Flashback adapter loaded for Minecraft 1.21.11." server.log
           grep -q "Report system initialized with embedded 60-second Flashback replay buffers." server.log
-          grep -q "ProtocolLib integration enabled: admin spectator mode is available." server.log
+          grep -q "Admin spectator packet mappings verified: 36 required packet types available." server.log
+
+          # GrimAPI registration can be retried if the anti-cheat publishes its event bus late.
+          for attempt in $(seq 1 15); do
+            if grep -q "GrimAC.*detected: a replay clip is saved as a report when Grim flags a player." server.log; then
+              break
+            fi
+            sleep 2
+          done
+          grep -q "GrimAC.*detected: a replay clip is saved as a report when Grim flags a player." server.log
 
           for plugin in LuckPerms ProtocolLib ThatsABan GrimAC CheatDetector FoxGate HandShaker; do
             if ! grep -Ei "(Loading server plugin|Enabling) ${plugin}([[:space:]]| v)" server.log; then

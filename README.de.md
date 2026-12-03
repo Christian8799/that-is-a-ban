@@ -115,7 +115,7 @@ Alle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config
 
 ~~~yaml
 # that-s-a-ban - Konfiguration
-config-version: 4
+config-version: 9
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -134,6 +134,18 @@ reports:
   clip-window-seconds: 60
   max-buffer-megabytes-per-player: 64
   replay-retention-days: 0
+
+grim:
+  enabled: false
+  min-violations: 1
+  cooldown-seconds: 60
+  max-clips-per-hour: 60
+  ignored-checks: []
+  notify-staff: true
+  honeypot:
+    enabled: false
+    observe-seconds: 60
+    rearm-hours: 3
 
 privacy:
   # Optionaler absoluter Pfad außerhalb des Plugin-Ordners; leer = plugins/ThatsABan/ip-hmac.key.
@@ -203,7 +215,7 @@ messages:
 
 | Schlüssel | Standard | Bedeutung und zulässige Werte |
 |---|---:|---|
-| config-version | 3 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
+| config-version | 9 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
 | layer2.marker-permission | thatsaban.layer2 | LuckPerms-Marker, der einen Spieler als Layer 2 kennzeichnet. Muss mit der für den Server gewünschten Marker-Node übereinstimmen. |
 | layer2.negated-permissions | foxav.bypass, handshaker.bypass | Liste der Bypass-Permissions, die That'sABan einem Layer-2-Spieler entzieht beziehungsweise negiert. Passe die Nodes an deine Anti-Cheat-Plugins an. |
 | layer2.exempt-permission | thatsaban.exempt | Spieler mit dieser Permission sind von /offend und der IP-Kopplung ausgenommen. |
@@ -221,6 +233,15 @@ Die Marker- und Exempt-Permissions müssen in LuckPerms entsprechend deiner Grup
 
 | Schlüssel | Standard | Bedeutung und zulässige Werte |
 |---|---|---|
+| grim.enabled | false | Optional: Speichert bei einem GrimAC-Flag einen Replay-Clip als Report von `GrimAC`. Benötigt GrimAC und `reports.enabled`; vor Aktivierung Datenschutz und Serverregeln prüfen. |
+| grim.min-violations | 1 | Ein Flag startet erst dann einen Clip, wenn das Violation-Level des Checks (inklusive dieses Flags) diesen Wert erreicht. |
+| grim.cooldown-seconds | 60 | Nur bei ausgeschaltetem Honeypot: Mindestabstand zwischen zwei automatischen Clips desselben Spielers. |
+| grim.max-clips-per-hour | 60 | Serverweite Obergrenze für automatische Clips (Honeypot-Beobachtungen) pro Stunde (0 = unbegrenzt). |
+| grim.ignored-checks | leer | Grim-Check-Namen (z. B. `Timer`, Groß-/Kleinschreibung egal), die nie einen Clip auslösen. |
+| grim.notify-staff | true | Benachrichtigt Teammitglieder mit `thatsaban.reports(.notify)` im Chat, wenn eine Beobachtung beginnt und wenn ein automatischer Clip gespeichert wurde. |
+| grim.honeypot.enabled | false | Separat optional: Wenn aktiviert, greift GrimAC während der Beobachtung für den betroffenen Spieler nicht normal auf dessen Flags ein. Danach wird der Clip gespeichert und GrimAC greift wieder normal ein. Deaktiviert werden Clips ohne Unterdrückung von Grim gespeichert. |
+| grim.honeypot.observe-seconds | 60 | Dauer der Beobachtung. Auf `reports.clip-window-seconds` begrenzt, weil der Clip ein bis zwei Fenster Vorgeschichte enthält. |
+| grim.honeypot.rearm-hours | 3 | So lange greift GrimAC für diesen Spieler normal ein, bevor der Honeypot für ihn wieder scharf wird. |
 | privacy.hmac-key-path | leer | Optionaler absoluter Dateipfad für den geheimen HMAC-Schlüssel. Leer bedeutet plugins/ThatsABan/ip-hmac.key. |
 | THATSABAN_HMAC_KEY_PATH | nicht gesetzt | Umgebungsvariable, die privacy.hmac-key-path übersteuert. Verwende einen absoluten Pfad außerhalb des Plugin-Ordners, wenn du den Schlüssel getrennt ablegen möchtest. |
 | privacy.audit-logging | false | Bei true protokolliert das Plugin erfolgreiche /offend-Einstufungen mit der UUID des ausführenden Staff-Accounts (oder CONSOLE) und der Ziel-UUID. Spielernamen und IP-Adressen werden dabei nicht in diese Audit-Einträge geschrieben. |

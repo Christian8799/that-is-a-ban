@@ -217,7 +217,15 @@ public final class ClipManager implements Listener, ClipService {
 
     /** Returns true only after capture is installed and the configured evidence window is buffered. */
     public boolean isReady(Player player) {
-        Armed entry = armed.get(player.getUniqueId());
+        return isReady(player.getUniqueId());
+    }
+
+    /**
+     * Same as {@link #isReady(Player)} for callers that only hold a UUID, for example anti-cheat
+     * integrations running on netty threads. Reads concurrent state only.
+     */
+    public boolean isReady(UUID playerId) {
+        Armed entry = armed.get(playerId);
         return entry != null
                 && entry.captureInstalled().get()
                 && entry.cachedConfig().get() != null
