@@ -331,12 +331,9 @@ final class GrimFlagIntegration implements Listener {
                     String firstVerbose = evaluate(verboseSupplier);
                     plugin.getServer().getScheduler().runTask(plugin,
                             () -> beginObservation(id, name, firstVerbose));
-                } catch (RuntimeException | LinkageError failure) {
+                } catch (Throwable failure) {
                     honeypot.abort(id);
-                    throw failure; // fail open; do not leave an observation without an end task
-                } catch (VirtualMachineError | ThreadDeath fatal) {
-                    honeypot.abort(id);
-                    throw fatal;
+                    throw propagate(failure); // fail open; never leave an observation without an end task
                 }
                 return true;
             }
@@ -352,14 +349,21 @@ final class GrimFlagIntegration implements Listener {
             String detail = evaluate(verboseSupplier);
             plugin.getServer().getScheduler().runTask(plugin,
                     () -> startClip(id, name, violations, detail, triggerToken));
-        } catch (RuntimeException | LinkageError failure) {
+        } catch (Throwable failure) {
             policy.refund(id, triggerToken);
-            throw failure; // fail open and return the reserved rate-limit slot
-        } catch (VirtualMachineError | ThreadDeath fatal) {
-            policy.refund(id, triggerToken);
-            throw fatal;
+            throw propagate(failure); // fail open and return the reserved rate-limit slot
         }
         return false;
+    }
+
+    private static RuntimeException propagate(Throwable failure) {
+        if (failure instanceof Error error) {
+            throw error;
+        }
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        return new IllegalStateException(failure);
     }
 
     /** Evaluated only for the rare flag that passes the filters; the supplier may be costly. */
