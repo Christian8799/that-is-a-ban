@@ -394,7 +394,9 @@ final class GrimFlagIntegration implements Listener {
             try {
                 reports.notifyStaffText(target.getName() + " was flagged by GrimAC (" + GrimFlagPolicy.clean(check)
                         + "). Grim will not intervene for " + seconds + " s while the replay clip records the behavior.");
-            } catch (RuntimeException | LinkageError notificationFailure) {
+            } catch (Throwable notificationFailure) {
+                if (notificationFailure instanceof VirtualMachineError vme) throw vme;
+                if (notificationFailure instanceof ThreadDeath threadDeath) throw threadDeath;
                 plugin.getLogger().warning("Could not notify staff about a GrimAC honeypot observation: "
                         + notificationFailure.getClass().getSimpleName());
             }
@@ -403,8 +405,12 @@ final class GrimFlagIntegration implements Listener {
         try {
             plugin.getServer().getScheduler().runTaskLater(plugin,
                     () -> finishObservation(id, null, null), remainingTicks);
-        } catch (RuntimeException | LinkageError disabling) {
-            finishObservation(id, target, "server stopping");
+        } catch (Throwable schedulingFailure) {
+            if (schedulingFailure instanceof VirtualMachineError vme) throw vme;
+            if (schedulingFailure instanceof ThreadDeath threadDeath) throw threadDeath;
+            plugin.getLogger().warning("Could not schedule the end of a GrimAC honeypot observation: "
+                    + schedulingFailure.getClass().getSimpleName());
+            finishObservation(id, target, "observation timer could not be scheduled");
         }
     }
 
@@ -430,7 +436,9 @@ final class GrimFlagIntegration implements Listener {
                 plugin.getLogger().warning("The honeypot observation of " + target.getName()
                         + " ended, but the replay clip could not be started.");
             }
-        } catch (RuntimeException | LinkageError failure) {
+        } catch (Throwable failure) {
+            if (failure instanceof VirtualMachineError vme) throw vme;
+            if (failure instanceof ThreadDeath threadDeath) throw threadDeath;
             plugin.getLogger().warning("The honeypot observation of " + target.getName()
                     + " ended, but report creation failed: " + failure.getClass().getSimpleName());
         }
@@ -451,8 +459,10 @@ final class GrimFlagIntegration implements Listener {
             } else {
                 policy.refund(id, triggerToken);
             }
-        } catch (RuntimeException | LinkageError failure) {
+        } catch (Throwable failure) {
             policy.refund(id, triggerToken);
+            if (failure instanceof VirtualMachineError vme) throw vme;
+            if (failure instanceof ThreadDeath threadDeath) throw threadDeath;
             plugin.getLogger().warning("Automatic GrimAC report for " + target.getName()
                     + " could not be created: " + failure.getClass().getSimpleName());
         }
