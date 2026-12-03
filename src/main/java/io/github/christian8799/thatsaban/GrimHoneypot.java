@@ -78,7 +78,8 @@ final class GrimHoneypot {
             String name = check == null || check.isBlank() ? "unknown" : check;
             LongAdder adder = checks.get(name);
             if (adder == null) {
-                if (checks.size() >= MAX_DISTINCT_CHECKS) {
+                // Reserve one map entry for the overflow bucket so the configured bound is strict.
+                if (checks.size() >= MAX_DISTINCT_CHECKS - 1) {
                     name = "other";
                 }
                 adder = checks.computeIfAbsent(name, k -> new LongAdder());
