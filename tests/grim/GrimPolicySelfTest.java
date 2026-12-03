@@ -48,7 +48,7 @@ public final class GrimPolicySelfTest {
 
         p = policy(true, 1.0, 60_000L, 0);
         check(p.shouldTrigger(a, "Reach", 1.0, t), "triggers");
-        p.refund(a);
+        p.refund(a, t);
         check(p.shouldTrigger(a, "Reach", 1.0, t + 1L), "refund gives the cooldown back");
         p.forget(a);
         check(p.shouldTrigger(a, "Reach", 1.0, t + 2L), "forgotten player starts fresh");
@@ -64,8 +64,17 @@ public final class GrimPolicySelfTest {
         UUID refunded = UUID.randomUUID();
         p = policy(true, 1.0, 0L, 1);
         check(p.shouldTrigger(refunded, "Reach", 1.0, t) && !p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t), "cap of 1 is exhausted");
-        p.refund(refunded);
+        p.refund(refunded, t);
         check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t), "refund also returns the hourly slot");
+
+        // Refunding a delayed clip from the previous hour must not reduce the new hour's quota.
+        p = policy(true, 1.0, 0L, 1);
+        UUID previousHour = UUID.randomUUID();
+        check(p.shouldTrigger(previousHour, "Reach", 1.0, t), "previous hour slot is consumed");
+        check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t + 3_600_000L), "new hour slot is consumed");
+        p.refund(previousHour, t);
+        check(!p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t + 3_600_001L),
+                "refund from previous hour cannot free a current-hour slot");
 
         // many threads, one player: exactly one trigger
         GrimFlagPolicy shared = policy(true, 1.0, 60_000L, 0);
