@@ -441,10 +441,10 @@ final class GrimFlagIntegration implements Listener {
         String reason = GrimFlagPolicy.buildReason(check, violations, verbose, maxLength);
         try {
             if (!reports.submitAutomatic(target, reason)) {
-                policy.refund(id, triggeredAt);
+                policy.refund(id, triggerToken);
             }
         } catch (RuntimeException | LinkageError failure) {
-            policy.refund(id, triggeredAt);
+            policy.refund(id, triggerToken);
             plugin.getLogger().warning("Automatic GrimAC report for " + target.getName()
                     + " could not be created: " + failure.getClass().getSimpleName());
         }
