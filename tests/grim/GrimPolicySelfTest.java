@@ -47,8 +47,9 @@ public final class GrimPolicySelfTest {
         check(!p.shouldTrigger(a, "BADPACKETS", 50.0, t), "ignored check, whitespace in config is trimmed");
 
         p = policy(true, 1.0, 60_000L, 0);
-        check(p.shouldTrigger(a, "Reach", 1.0, t), "triggers");
-        p.refund(a, t);
+        long triggerToken = p.reserveTrigger(a, "Reach", 1.0, t);
+        check(triggerToken != 0L, "triggers");
+        p.refund(a, triggerToken);
         check(p.shouldTrigger(a, "Reach", 1.0, t + 1L), "refund gives the cooldown back");
         p.forget(a);
         check(p.shouldTrigger(a, "Reach", 1.0, t + 2L), "forgotten player starts fresh");
@@ -63,16 +64,27 @@ public final class GrimPolicySelfTest {
         check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t + 3_600_000L), "a new hour opens a new window");
         UUID refunded = UUID.randomUUID();
         p = policy(true, 1.0, 0L, 1);
-        check(p.shouldTrigger(refunded, "Reach", 1.0, t) && !p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t), "cap of 1 is exhausted");
-        p.refund(refunded, t);
+        long refundedToken = p.reserveTrigger(refunded, "Reach", 1.0, t);
+        check(refundedToken != 0L && !p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t), "cap of 1 is exhausted");
+        p.refund(refunded, refundedToken);
         check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t), "refund also returns the hourly slot");
+
+        // Same-millisecond triggers with zero cooldown still have distinct rollback tokens.
+        p = policy(true, 1.0, 0L, 0);
+        long firstToken = p.reserveTrigger(a, "Reach", 1.0, t);
+        long secondToken = p.reserveTrigger(a, "Reach", 1.0, t);
+        p.refund(a, firstToken);
+        check(firstToken != 0L && secondToken != 0L && firstToken != secondToken
+                && p.reserveTrigger(a, "Reach", 1.0, t) != 0L,
+                "refunding an earlier same-millisecond clip cannot erase a later reservation");
 
         // Refunding a delayed clip from the previous hour must not reduce the new hour's quota.
         p = policy(true, 1.0, 0L, 1);
         UUID previousHour = UUID.randomUUID();
-        check(p.shouldTrigger(previousHour, "Reach", 1.0, t), "previous hour slot is consumed");
+        long previousHourToken = p.reserveTrigger(previousHour, "Reach", 1.0, t);
+        check(previousHourToken != 0L, "previous hour slot is consumed");
         check(p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t + 3_600_000L), "new hour slot is consumed");
-        p.refund(previousHour, t);
+        p.refund(previousHour, previousHourToken);
         check(!p.shouldTrigger(UUID.randomUUID(), "Reach", 1.0, t + 3_600_001L),
                 "refund from previous hour cannot free a current-hour slot");
 
