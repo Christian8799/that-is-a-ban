@@ -53,6 +53,7 @@ final class GrimFlagIntegration implements Listener {
     private boolean warnedObserveClamp;
 
     private volatile boolean registered;
+    private volatile boolean shuttingDown;
     private Object eventBus;
     private Object grimPluginHandle;
     private Method unregisterAll;
@@ -236,6 +237,9 @@ final class GrimFlagIntegration implements Listener {
     }
 
     void shutdown() {
+        // Stop accepting new flags before flushing observations, otherwise a concurrent Netty
+        // callback could start a new observation after the shutdown snapshot was taken.
+        shuttingDown = true;
         // Save what has been observed so far; ReportManager.shutdown() waits for the writes.
         for (UUID id : honeypot.observingPlayers()) {
             try {
@@ -277,7 +281,11 @@ final class GrimFlagIntegration implements Listener {
                 default -> "ThatsABan GrimAC flag listener";
             };
         }
-        boolean cancelled = args != null && args.length == 4 && Boolean.TRUE.equals(args[3]);
+        boolean cancelled = args != null && args.length > 0
+                && args[args.length - 1] instanceof Boolean value && value;
+        if (shuttingDown) {
+            return cancelled;
+        }
         if (args != null && args.length == 4 && "onFlag".equals(method.getName()) && !cancelled) {
             try {
                 if (handleFlag(args[0], args[1], args[2])) {
@@ -286,6 +294,9 @@ final class GrimFlagIntegration implements Listener {
             } catch (Throwable error) {
                 if (error instanceof VirtualMachineError vme) {
                     throw vme;
+                }
+                if (error instanceof ThreadDeath threadDeath) {
+                    throw threadDeath;
                 }
                 int n = errors.incrementAndGet();
                 if (n == 1 || n % 1000 == 0) {
