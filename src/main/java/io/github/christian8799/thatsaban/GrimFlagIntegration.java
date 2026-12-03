@@ -354,20 +354,20 @@ final class GrimFlagIntegration implements Listener {
     /** Main thread: the first flag was suppressed; now announce and schedule the end of the observation. */
     private void beginObservation(UUID id, String check, String verbose) {
         Player target = plugin.getServer().getPlayer(id);
-        if (target == null || !target.isOnline()) {
+        if (target == null || !target.isOnline() || !honeypot.isObserving(id)) {
             honeypot.abort(id);
             return;
         }
         honeypot.noteFirst(id, verbose);
-        long seconds = honeypot.settings().observeMillis() / 1000L;
-        if (plugin.getConfig().getBoolean("grim.notify-staff", true)) {
-            reports.notifyStaffText(target.getName() + " was flagged by GrimAC (" + GrimFlagPolicy.clean(check)
-                    + "). Grim will not intervene for " + seconds + " s while the replay clip records the behavior.");
-        }
         long remainingMillis = honeypot.remainingObserveMillis(id, clock.getAsLong());
         if (remainingMillis <= 0L) {
             finishObservation(id, target, null);
             return;
+        }
+        long seconds = (remainingMillis + 999L) / 1000L;
+        if (plugin.getConfig().getBoolean("grim.notify-staff", true)) {
+            reports.notifyStaffText(target.getName() + " was flagged by GrimAC (" + GrimFlagPolicy.clean(check)
+                    + "). Grim will not intervene for " + seconds + " s while the replay clip records the behavior.");
         }
         long remainingTicks = Math.max(1L, (remainingMillis + 49L) / 50L);
         try {
