@@ -87,6 +87,11 @@ final class GrimFlagPolicy {
         return token[0];
     }
 
+    /** Convenience predicate used by policy-only callers that do not need rollback. */
+    boolean shouldTrigger(UUID player, String checkName, double violationsAfterFlag, long nowMillis) {
+        return reserveTrigger(player, checkName, violationsAfterFlag, nowMillis) != 0L;
+    }
+
     /** Stateless filter: enabled, not an ignored check, and the violation level is high enough. */
     boolean eligible(String checkName, double violationsAfterFlag) {
         Settings current = settings;
