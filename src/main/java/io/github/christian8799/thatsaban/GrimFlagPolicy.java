@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Decides which GrimAC flags may start an automatic replay clip. It has no Bukkit dependency and
@@ -31,9 +32,10 @@ final class GrimFlagPolicy {
     }
 
     private volatile Settings settings = Settings.disabled();
-    private record Trigger(long triggeredAt, boolean hourlySlotCounted, long hourlyWindowStart) {}
+    private record Trigger(long triggeredAt, long token, boolean hourlySlotCounted, long hourlyWindowStart) {}
 
     private final ConcurrentHashMap<UUID, Trigger> lastTrigger = new ConcurrentHashMap<>();
+    private final AtomicLong triggerSequence = new AtomicLong();
     private final Object windowLock = new Object();
     private long windowStartMillis;
     private int windowCount;
@@ -58,15 +60,15 @@ final class GrimFlagPolicy {
 
     /**
      * @param violationsAfterFlag the check's violation level including the flag being reported
-     * @return true if this flag may start a clip. A true result consumes the player's cooldown and
-     *         one slot of the hourly cap; call {@link #refund} if no clip could be started.
+     * @return a unique reservation token, or {@code 0} if this flag may not start a clip. Pass the
+     *         token to {@link #refund(UUID, long)} if no clip could be started.
      */
-    boolean shouldTrigger(UUID player, String checkName, double violationsAfterFlag, long nowMillis) {
+    long reserveTrigger(UUID player, String checkName, double violationsAfterFlag, long nowMillis) {
         Settings current = settings;
         if (player == null || !eligible(checkName, violationsAfterFlag)) {
-            return false;
+            return 0L;
         }
-        boolean[] allowed = {false};
+        long[] token = {0L};
         lastTrigger.compute(player, (id, last) -> {
             if (last != null && nowMillis - last.triggeredAt() < current.cooldownMillis()) {
                 return last;
@@ -75,10 +77,14 @@ final class GrimFlagPolicy {
             if (!slot.allowed()) {
                 return last;
             }
-            allowed[0] = true;
-            return new Trigger(nowMillis, slot.counted(), slot.windowStart());
+            long nextToken = triggerSequence.incrementAndGet();
+            if (nextToken == 0L) {
+                nextToken = triggerSequence.incrementAndGet();
+            }
+            token[0] = nextToken;
+            return new Trigger(nowMillis, nextToken, slot.counted(), slot.windowStart());
         });
-        return allowed[0];
+        return token[0];
     }
 
     /** Stateless filter: enabled, not an ignored check, and the violation level is high enough. */
@@ -94,10 +100,10 @@ final class GrimFlagPolicy {
     }
 
     /** Gives back the cooldown and hourly slot of a trigger whose clip could not be started. */
-    void refund(UUID player, long triggeredAt) {
+    void refund(UUID player, long token) {
         Trigger[] removed = {null};
         lastTrigger.computeIfPresent(player, (id, trigger) -> {
-            if (trigger.triggeredAt() == triggeredAt) {
+            if (trigger.token() == token) {
                 removed[0] = trigger;
                 return null;
             }
