@@ -189,8 +189,8 @@ final class GrimFlagIntegration implements Listener {
             this.unregisterAll = unregister;
             this.unregisterWithHandle = withHandle;
             if (supportsPriority) {
-                // Grim runs handlers in ascending order. Run last and still receive already
-                // cancelled flags; dispatch preserves an incoming cancellation unchanged.
+                // Use Grim's highest supported priority and receive already-cancelled flags.
+                // A later listener at the same priority can still change the final cancellation state.
                 subscribe.invoke(channel, handle, listener, Integer.MAX_VALUE, true);
             } else {
                 subscribe.invoke(channel, handle, listener);
