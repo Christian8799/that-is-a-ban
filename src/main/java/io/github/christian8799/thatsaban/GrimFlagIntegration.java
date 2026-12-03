@@ -320,8 +320,9 @@ final class GrimFlagIntegration implements Listener {
         double violations = ((Number) checkViolations.invoke(check)).doubleValue() + 1.0;
 
         if (honeypot.settings().enabled()) {
-            boolean eligible = policy.eligible(name, violations) && reports.canRecord(id);
-            GrimHoneypot.Verdict verdict = honeypot.onFlag(id, name, eligible, clock.getAsLong());
+            boolean eligible = policy.eligible(name, violations);
+            GrimHoneypot.Verdict verdict = honeypot.onFlag(
+                    id, name, eligible, () -> reports.canRecord(id), clock.getAsLong());
             if (verdict == GrimHoneypot.Verdict.SUPPRESS) {
                 return true;
             }
