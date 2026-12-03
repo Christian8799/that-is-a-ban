@@ -115,7 +115,7 @@ Alle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config
 
 ~~~yaml
 # that-s-a-ban - Konfiguration
-config-version: 4
+config-version: 9
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -215,7 +215,7 @@ messages:
 
 | Schlüssel | Standard | Bedeutung und zulässige Werte |
 |---|---:|---|
-| config-version | 3 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
+| config-version | 9 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
 | layer2.marker-permission | thatsaban.layer2 | LuckPerms-Marker, der einen Spieler als Layer 2 kennzeichnet. Muss mit der für den Server gewünschten Marker-Node übereinstimmen. |
 | layer2.negated-permissions | foxav.bypass, handshaker.bypass | Liste der Bypass-Permissions, die That'sABan einem Layer-2-Spieler entzieht beziehungsweise negiert. Passe die Nodes an deine Anti-Cheat-Plugins an. |
 | layer2.exempt-permission | thatsaban.exempt | Spieler mit dieser Permission sind von /offend und der IP-Kopplung ausgenommen. |
