@@ -213,6 +213,21 @@ jobs:
           JAVA25_HOME: ${{ steps.jdk25.outputs.path }}
         run: |
           set -euo pipefail
+
+          # Enable the optional integration only in this isolated CI server. The plugin defaults
+          # to disabled for real installations; this verifies the real GrimAPI subscription path.
+          mkdir -p plugins/ThatsABan
+          cat > plugins/ThatsABan/config.yml <<'EOF'
+          config-version: 9
+          reports:
+            enabled: true
+            clip-window-seconds: 60
+          grim:
+            enabled: true
+            honeypot:
+              enabled: false
+          EOF
+
           "$JAVA25_HOME/bin/java" -Xms1G -Xmx2G -jar paper.jar --nogui > server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
@@ -234,6 +249,7 @@ jobs:
           grep -q "Embedded Flashback adapter loaded for Minecraft 1.21.11." server.log
           grep -q "Report system initialized with embedded 60-second Flashback replay buffers." server.log
           grep -q "ProtocolLib integration enabled: admin spectator mode is available." server.log
+          grep -q "GrimAC .* detected: a replay clip is saved as a report when Grim flags a player." server.log
 
           for plugin in LuckPerms ProtocolLib ThatsABan GrimAC CheatDetector FoxGate HandShaker; do
             if ! grep -Ei "(Loading server plugin|Enabling) ${plugin}([[:space:]]| v)" server.log; then
