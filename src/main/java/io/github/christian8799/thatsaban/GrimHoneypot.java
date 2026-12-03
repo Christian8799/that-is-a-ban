@@ -55,12 +55,12 @@ final class GrimHoneypot {
     private enum Phase { OBSERVING, ENFORCED }
 
     private static final class Entry {
-        Phase phase = Phase.OBSERVING;
+        volatile Phase phase = Phase.OBSERVING;
         final long startedAt;
         final long observeUntil;
         final boolean hourlySlotCounted;
         final long hourlyWindowStart;
-        long rearmAt;
+        volatile long rearmAt;
         final ConcurrentHashMap<String, LongAdder> checks = new ConcurrentHashMap<>();
         final LongAdder total = new LongAdder();
         volatile String firstCheck = "";
