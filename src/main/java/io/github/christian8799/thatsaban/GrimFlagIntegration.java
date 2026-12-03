@@ -396,7 +396,7 @@ final class GrimFlagIntegration implements Listener {
         try {
             plugin.getServer().getScheduler().runTaskLater(plugin,
                     () -> finishObservation(id, null, null), remainingTicks);
-        } catch (RuntimeException disabling) {
+        } catch (RuntimeException | LinkageError disabling) {
             finishObservation(id, target, "server stopping");
         }
     }
@@ -438,8 +438,14 @@ final class GrimFlagIntegration implements Listener {
         }
         int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
         String reason = GrimFlagPolicy.buildReason(check, violations, verbose, maxLength);
-        if (!reports.submitAutomatic(target, reason)) {
+        try {
+            if (!reports.submitAutomatic(target, reason)) {
+                policy.refund(id, triggeredAt);
+            }
+        } catch (RuntimeException | LinkageError failure) {
             policy.refund(id, triggeredAt);
+            plugin.getLogger().warning("Automatic GrimAC report for " + target.getName()
+                    + " could not be created: " + failure.getClass().getSimpleName());
         }
     }
 }
