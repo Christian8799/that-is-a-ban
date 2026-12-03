@@ -446,7 +446,9 @@ final class GrimFlagIntegration implements Listener {
         int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
         String reason = GrimFlagPolicy.buildReason(check, violations, verbose, maxLength);
         try {
-            if (!reports.submitAutomatic(target, reason)) {
+            if (reports.submitAutomatic(target, reason)) {
+                policy.commit(triggerToken);
+            } else {
                 policy.refund(id, triggerToken);
             }
         } catch (RuntimeException | LinkageError failure) {
