@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * <p>The connection to GrimAC is made reflectively against Grim's public API, so That'sABan
  * compiles and runs without GrimAC and without any GrimAPI dependency. Grim calls the handler on
  * its own netty threads: the handler only applies {@link GrimFlagPolicy} and hands accepted flags
- * to the main thread. It never changes whether Grim treats the flag as cancelled.
+ * to the main thread. It preserves Grim's incoming cancellation state unless an active honeypot observation must suppress the flag.
  *
  * <p>Grim fires the event before it applies its punishment, and the main-thread task queued here
  * runs before the punishment command that Grim schedules afterwards, so the clip is taken even
@@ -64,13 +64,17 @@ final class GrimFlagIntegration implements Listener {
     GrimFlagIntegration(ThatsABan plugin, ReportManager reports) {
         this.plugin = plugin;
         this.reports = reports;
+        // Bound memory for players whose re-arm period has elapsed, even if no new observations
+        // are started for a long time.
+        plugin.getServer().getScheduler().runTaskTimer(plugin,
+                () -> honeypot.purgeExpired(clock.getAsLong()), 1200L, 1200L);
         reload();
     }
 
     /** Re-reads the {@code grim:} section; also registers with Grim if it was just enabled. */
     void reload() {
         var config = plugin.getConfig();
-        boolean enabled = config.getBoolean("grim.enabled", true) && config.getBoolean("reports.enabled", true);
+        boolean enabled = config.getBoolean("grim.enabled", false) && config.getBoolean("reports.enabled", true);
         policy.update(new GrimFlagPolicy.Settings(
                 enabled,
                 Math.max(0.0, config.getDouble("grim.min-violations", 1.0)),
@@ -92,7 +96,7 @@ final class GrimFlagIntegration implements Listener {
         }
         long rearmHours = Math.max(0L, Math.min(720L, config.getLong("grim.honeypot.rearm-hours", 3L)));
         honeypot.update(new GrimHoneypot.Settings(
-                enabled && config.getBoolean("grim.honeypot.enabled", true),
+                enabled && config.getBoolean("grim.honeypot.enabled", false),
                 observe * 1000L,
                 rearmHours * 3_600_000L,
                 Math.max(0, config.getInt("grim.max-clips-per-hour", 60))));
@@ -135,17 +139,26 @@ final class GrimFlagIntegration implements Listener {
             Method violationsMethod = checkType.getMethod("getViolations");
 
             Object handle;
-            Method subscribe;
             boolean withHandle;
             try {
                 handle = apiType.getMethod("getGrimPlugin", Object.class).invoke(api, plugin);
-                subscribe = channelType.getMethod("onFlagSupplier", grimPluginType, handlerType);
                 withHandle = true;
             } catch (NoSuchMethodException older) {
                 // Older GrimAPI without getGrimPlugin(): the deprecated overload takes the plugin itself.
                 handle = plugin;
-                subscribe = channelType.getMethod("onFlagSupplier", Object.class, handlerType);
                 withHandle = false;
+            }
+            Class<?> ownerType = withHandle ? grimPluginType : Object.class;
+            Method subscribe;
+            boolean supportsPriority;
+            try {
+                subscribe = channelType.getMethod("onFlagSupplier", ownerType, handlerType,
+                        int.class, boolean.class);
+                supportsPriority = true;
+            } catch (NoSuchMethodException older) {
+                // Compatibility with early typed-channel builds that only exposed the defaults.
+                subscribe = channelType.getMethod("onFlagSupplier", ownerType, handlerType);
+                supportsPriority = false;
             }
 
             Method unregister = null;
@@ -165,7 +178,13 @@ final class GrimFlagIntegration implements Listener {
             this.grimPluginHandle = handle;
             this.unregisterAll = unregister;
             this.unregisterWithHandle = withHandle;
-            subscribe.invoke(channel, handle, listener);
+            if (supportsPriority) {
+                // Grim runs handlers in ascending order. Run last and still receive already
+                // cancelled flags; dispatch preserves an incoming cancellation unchanged.
+                subscribe.invoke(channel, handle, listener, Integer.MAX_VALUE, true);
+            } else {
+                subscribe.invoke(channel, handle, listener);
+            }
             registered = true;
 
             String version = "";
@@ -250,7 +269,7 @@ final class GrimFlagIntegration implements Listener {
             };
         }
         boolean cancelled = args != null && args.length == 4 && Boolean.TRUE.equals(args[3]);
-        if (args != null && args.length == 4 && "onFlag".equals(method.getName())) {
+        if (args != null && args.length == 4 && "onFlag".equals(method.getName()) && !cancelled) {
             try {
                 if (handleFlag(args[0], args[1], args[2])) {
                     return true; // honeypot observation: Grim must not act on this flag
@@ -307,9 +326,9 @@ final class GrimFlagIntegration implements Listener {
         String detail = evaluate(verboseSupplier);
         try {
             plugin.getServer().getScheduler().runTask(plugin,
-                    () -> startClip(id, name, violations, detail));
+                    () -> startClip(id, name, violations, detail, now));
         } catch (RuntimeException disabling) {
-            policy.refund(id); // plugin is shutting down
+            policy.refund(id, now); // plugin is shutting down
         }
         return false;
     }
@@ -336,9 +355,15 @@ final class GrimFlagIntegration implements Listener {
             reports.notifyStaffText(target.getName() + " was flagged by GrimAC (" + GrimFlagPolicy.clean(check)
                     + "). Grim will not intervene for " + seconds + " s while the replay clip records the behavior.");
         }
+        long remainingMillis = honeypot.remainingObserveMillis(id, clock.getAsLong());
+        if (remainingMillis <= 0L) {
+            finishObservation(id, target, null);
+            return;
+        }
+        long remainingTicks = Math.max(1L, (remainingMillis + 49L) / 50L);
         try {
             plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> finishObservation(id, null, null), seconds * 20L);
+                    () -> finishObservation(id, null, null), remainingTicks);
         } catch (RuntimeException disabling) {
             finishObservation(id, target, "server stopping");
         }
@@ -368,16 +393,16 @@ final class GrimFlagIntegration implements Listener {
     }
 
     /** Main thread. */
-    private void startClip(UUID id, String check, double violations, String verbose) {
+    private void startClip(UUID id, String check, double violations, String verbose, long triggeredAt) {
         Player target = plugin.getServer().getPlayer(id);
         if (target == null || !target.isOnline()) {
-            policy.refund(id);
+            policy.refund(id, triggeredAt);
             return;
         }
         int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
         String reason = GrimFlagPolicy.buildReason(check, violations, verbose, maxLength);
         if (!reports.submitAutomatic(target, reason)) {
-            policy.refund(id);
+            policy.refund(id, triggeredAt);
         }
     }
 }
