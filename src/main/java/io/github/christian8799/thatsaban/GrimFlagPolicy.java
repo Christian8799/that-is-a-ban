@@ -35,6 +35,8 @@ final class GrimFlagPolicy {
     private record Trigger(long triggeredAt, long token, boolean hourlySlotCounted, long hourlyWindowStart) {}
 
     private final ConcurrentHashMap<UUID, Trigger> lastTrigger = new ConcurrentHashMap<>();
+    /** Reservations remain refundable even if a player quits before the main-thread task runs. */
+    private final ConcurrentHashMap<Long, Trigger> pending = new ConcurrentHashMap<>();
     private final AtomicLong triggerSequence = new AtomicLong();
     private final Object windowLock = new Object();
     private long windowStartMillis;
@@ -82,14 +84,26 @@ final class GrimFlagPolicy {
                 nextToken = triggerSequence.incrementAndGet();
             }
             token[0] = nextToken;
-            return new Trigger(nowMillis, nextToken, slot.counted(), slot.windowStart());
+            Trigger trigger = new Trigger(nowMillis, nextToken, slot.counted(), slot.windowStart());
+            pending.put(nextToken, trigger);
+            return trigger;
         });
         return token[0];
     }
 
-    /** Convenience predicate used by policy-only callers that do not need rollback. */
+    /** Convenience predicate for policy-only callers; a successful reservation is committed. */
     boolean shouldTrigger(UUID player, String checkName, double violationsAfterFlag, long nowMillis) {
-        return reserveTrigger(player, checkName, violationsAfterFlag, nowMillis) != 0L;
+        long token = reserveTrigger(player, checkName, violationsAfterFlag, nowMillis);
+        if (token == 0L) {
+            return false;
+        }
+        commit(token);
+        return true;
+    }
+
+    /** Marks a reservation as accepted; its cooldown and hourly slot remain consumed. */
+    void commit(long token) {
+        pending.remove(token);
     }
 
     /** Stateless filter: enabled, not an ignored check, and the violation level is high enough. */
@@ -106,16 +120,13 @@ final class GrimFlagPolicy {
 
     /** Gives back the cooldown and hourly slot of a trigger whose clip could not be started. */
     void refund(UUID player, long token) {
-        Trigger[] removed = {null};
-        lastTrigger.computeIfPresent(player, (id, trigger) -> {
-            if (trigger.token() == token) {
-                removed[0] = trigger;
-                return null;
-            }
-            return trigger;
-        });
-        Trigger trigger = removed[0];
-        if (trigger != null && trigger.hourlySlotCounted()) {
+        Trigger trigger = pending.remove(token);
+        if (trigger == null) {
+            return;
+        }
+        lastTrigger.computeIfPresent(player, (id, current) ->
+                current.token() == token ? null : current);
+        if (trigger.hourlySlotCounted()) {
             synchronized (windowLock) {
                 if (windowStartMillis == trigger.hourlyWindowStart() && windowCount > 0) {
                     windowCount--;
