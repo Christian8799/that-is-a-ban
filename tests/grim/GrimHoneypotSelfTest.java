@@ -36,7 +36,13 @@ public final class GrimHoneypotSelfTest {
         GrimHoneypot pot = honeypot(true, 60 * SEC, 3 * HOUR, 0);
         check(pot.onFlag(a, "Reach", true, t) == GrimHoneypot.Verdict.START, "first eligible flag starts the observation");
         check(pot.isObserving(a), "player is being observed");
-        check(pot.onFlag(a, "Reach", true, t + 10 * SEC) == GrimHoneypot.Verdict.SUPPRESS, "flags inside the observation are suppressed");
+        AtomicInteger readinessChecks = new AtomicInteger();
+        check(pot.onFlag(a, "Reach", true, () -> {
+            readinessChecks.incrementAndGet();
+            return true;
+        }, t + 10 * SEC) == GrimHoneypot.Verdict.SUPPRESS,
+                "flags inside the observation are suppressed");
+        check(readinessChecks.get() == 0, "replay readiness is not checked during an active observation");
         check(pot.onFlag(a, "Fly", false, t + 59_999L) == GrimHoneypot.Verdict.SUPPRESS, "suppressed even for a different, otherwise ineligible check");
         check(pot.onFlag(a, "Reach", true, t + 60 * SEC) == GrimHoneypot.Verdict.IGNORE, "after the observation time Grim acts again, even before finish() ran");
         check(pot.isObserving(a), "...and the observation is still open until finish() is called");
@@ -57,7 +63,14 @@ public final class GrimHoneypotSelfTest {
         // ---- who may start
         pot = honeypot(true, 60 * SEC, 3 * HOUR, 0);
         check(pot.onFlag(a, "Reach", false, t) == GrimHoneypot.Verdict.IGNORE && !pot.isObserving(a), "an ineligible flag (low VL, ignored check, no clip possible) does not start anything");
-        check(pot.onFlag(a, "Reach", true, t + 1) == GrimHoneypot.Verdict.START, "...and does not burn the player's armed state");
+        AtomicInteger readinessChecksOnStart = new AtomicInteger();
+        check(pot.onFlag(a, "Reach", true, () -> {
+            readinessChecksOnStart.incrementAndGet();
+            return false;
+        }, t + 1) == GrimHoneypot.Verdict.IGNORE,
+                "a flag without a ready clip does not start an observation");
+        check(readinessChecksOnStart.get() == 1, "readiness is checked only when an armed player could start");
+        check(pot.onFlag(a, "Reach", true, t + 2) == GrimHoneypot.Verdict.START, "...and does not burn the player's armed state");
         check(pot.onFlag(b, "Timer", true, t) == GrimHoneypot.Verdict.START, "players are independent");
 
         // ---- disabled
