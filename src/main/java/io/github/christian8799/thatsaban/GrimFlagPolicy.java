@@ -31,7 +31,9 @@ final class GrimFlagPolicy {
     }
 
     private volatile Settings settings = Settings.disabled();
-    private final ConcurrentHashMap<UUID, Long> lastTrigger = new ConcurrentHashMap<>();
+    private record Trigger(long triggeredAt, boolean hourlySlotCounted, long hourlyWindowStart) {}
+
+    private final ConcurrentHashMap<UUID, Trigger> lastTrigger = new ConcurrentHashMap<>();
     private final Object windowLock = new Object();
     private long windowStartMillis;
     private int windowCount;
@@ -66,14 +68,15 @@ final class GrimFlagPolicy {
         }
         boolean[] allowed = {false};
         lastTrigger.compute(player, (id, last) -> {
-            if (last != null && nowMillis - last < current.cooldownMillis()) {
+            if (last != null && nowMillis - last.triggeredAt() < current.cooldownMillis()) {
                 return last;
             }
-            if (!takeGlobalSlot(current.maxPerHour(), nowMillis)) {
+            StartSlot slot = takeGlobalSlot(current.maxPerHour(), nowMillis);
+            if (!slot.allowed()) {
                 return last;
             }
             allowed[0] = true;
-            return nowMillis;
+            return new Trigger(nowMillis, slot.counted(), slot.windowStart());
         });
         return allowed[0];
     }
@@ -91,10 +94,19 @@ final class GrimFlagPolicy {
     }
 
     /** Gives back the cooldown and hourly slot of a trigger whose clip could not be started. */
-    void refund(UUID player) {
-        if (lastTrigger.remove(player) != null) {
+    void refund(UUID player, long triggeredAt) {
+        Trigger[] removed = {null};
+        lastTrigger.computeIfPresent(player, (id, trigger) -> {
+            if (trigger.triggeredAt() == triggeredAt) {
+                removed[0] = trigger;
+                return null;
+            }
+            return trigger;
+        });
+        Trigger trigger = removed[0];
+        if (trigger != null && trigger.hourlySlotCounted()) {
             synchronized (windowLock) {
-                if (windowCount > 0) {
+                if (windowStartMillis == trigger.hourlyWindowStart() && windowCount > 0) {
                     windowCount--;
                 }
             }
@@ -106,9 +118,11 @@ final class GrimFlagPolicy {
         lastTrigger.remove(player);
     }
 
-    private boolean takeGlobalSlot(int maxPerHour, long nowMillis) {
+    private record StartSlot(boolean allowed, boolean counted, long windowStart) {}
+
+    private StartSlot takeGlobalSlot(int maxPerHour, long nowMillis) {
         if (maxPerHour <= 0) {
-            return true;
+            return new StartSlot(true, false, 0L);
         }
         synchronized (windowLock) {
             if (nowMillis - windowStartMillis >= HOUR_MILLIS || nowMillis < windowStartMillis) {
@@ -116,10 +130,10 @@ final class GrimFlagPolicy {
                 windowCount = 0;
             }
             if (windowCount >= maxPerHour) {
-                return false;
+                return new StartSlot(false, false, 0L);
             }
             windowCount++;
-            return true;
+            return new StartSlot(true, true, windowStartMillis);
         }
     }
 
