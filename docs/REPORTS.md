@@ -50,7 +50,7 @@ The packet capture handler runs on the player's Netty connection and forwards da
 
 ## Automatic clips from GrimAC (honeypot)
 
-If GrimAC is installed, That'sABan saves a replay clip when Grim flags a player. The clip appears as a normal report with the reporter `GrimAC`, so staff review it with `/reports` and the Replay Viewer exactly like a player report. With `grim.honeypot.enabled: true` this works as a per-player cycle. Both the GrimAC integration and the honeypot are disabled by default:
+After explicitly enabling `grim.enabled: true` and installing GrimAC, That'sABan saves a replay clip when Grim flags a player. The clip appears as a normal report with the reporter `GrimAC`, so staff review it with `/reports` and the Replay Viewer exactly like a player report. With `grim.honeypot.enabled: true` this works as a per-player cycle. Both the GrimAC integration and the honeypot are disabled by default:
 
 1. **Observe.** The first eligible flag does not stop the player. For `grim.honeypot.observe-seconds` (60), GrimAC's handling of that player's flags is suppressed, so those flags do not trigger normal Grim setbacks or punishment. Staff with report permissions get a chat message when this starts.
 2. **Clip.** When the time is up, the clip is saved as a report. Its reason lists how often each check flagged during the observation, for example `GrimAC honeypot, 60 s observed, 134 flags: Reach x80, Fly x54`. If the player disconnects during the observation, the clip is saved at that moment; open observations are also saved when the server stops.
