@@ -252,12 +252,12 @@ jobs:
 
           # GrimAPI registration can be retried if the anti-cheat publishes its event bus late.
           for attempt in $(seq 1 15); do
-            if grep -q "GrimAC .* detected: a replay clip is saved as a report when Grim flags a player." server.log; then
+            if grep -q "GrimAC.*detected: a replay clip is saved as a report when Grim flags a player." server.log; then
               break
             fi
             sleep 2
           done
-          grep -q "GrimAC .* detected: a replay clip is saved as a report when Grim flags a player." server.log
+          grep -q "GrimAC.*detected: a replay clip is saved as a report when Grim flags a player." server.log
 
           for plugin in LuckPerms ProtocolLib ThatsABan GrimAC CheatDetector FoxGate HandShaker; do
             if ! grep -Ei "(Loading server plugin|Enabling) ${plugin}([[:space:]]| v)" server.log; then
