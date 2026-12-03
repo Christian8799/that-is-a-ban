@@ -74,6 +74,7 @@ final class GrimFlagIntegration implements Listener {
     /** Re-reads the {@code grim:} section; also registers with Grim if it was just enabled. */
     void reload() {
         var config = plugin.getConfig();
+        boolean wasHoneypotEnabled = honeypot.settings().enabled();
         boolean enabled = config.getBoolean("grim.enabled", false) && config.getBoolean("reports.enabled", true);
         policy.update(new GrimFlagPolicy.Settings(
                 enabled,
@@ -95,11 +96,19 @@ final class GrimFlagIntegration implements Listener {
             observe = window;
         }
         long rearmHours = Math.max(0L, Math.min(720L, config.getLong("grim.honeypot.rearm-hours", 3L)));
-        honeypot.update(new GrimHoneypot.Settings(
+        GrimHoneypot.Settings nextHoneypotSettings = new GrimHoneypot.Settings(
                 enabled && config.getBoolean("grim.honeypot.enabled", false),
                 observe * 1000L,
                 rearmHours * 3_600_000L,
-                Math.max(0, config.getInt("grim.max-clips-per-hour", 60))));
+                Math.max(0, config.getInt("grim.max-clips-per-hour", 60)));
+        honeypot.update(nextHoneypotSettings);
+        if (wasHoneypotEnabled && !nextHoneypotSettings.enabled()) {
+            // Disabling the feature must immediately hand control back to Grim, not leave a
+            // previously suppressed player in an observation until its old timer expires.
+            for (UUID id : honeypot.observingPlayers()) {
+                finishObservation(id, plugin.getServer().getPlayer(id), "honeypot disabled by configuration");
+            }
+        }
         if (enabled && !registered) {
             register();
         }
