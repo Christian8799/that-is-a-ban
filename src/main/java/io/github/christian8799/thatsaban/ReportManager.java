@@ -430,9 +430,15 @@ final class ReportManager implements Listener {
     }
 
     private void notifyStaff(ReportEntry entry) {
-        String summary = isAutomatic(entry)
-                ? entry.targetName + " was flagged by " + entry.reporterName + "; a replay clip was saved. "
-                : entry.targetName + " was reported by " + entry.reporterName + " .";
+        String summary;
+        if (isAutomatic(entry)) {
+            summary = entry.targetName + " was flagged by " + entry.reporterName + "; "
+                    + (entry.status == Status.OPEN
+                    ? "a replay clip was saved. "
+                    : "the replay clip could not be saved. ");
+        } else {
+            summary = entry.targetName + " was reported by " + entry.reporterName + ". ";
+        }
         Component message = Component.text("[Report #" + entry.id + "] ", NamedTextColor.GOLD)
                 .append(Component.text(summary, NamedTextColor.YELLOW))
                 .append(Component.text("/reports view " + entry.id, NamedTextColor.AQUA));
