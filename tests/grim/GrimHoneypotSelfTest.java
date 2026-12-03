@@ -84,6 +84,21 @@ public final class GrimHoneypotSelfTest {
         check(!pot.isObserving(a) && pot.onFlag(b, "Reach", true, t + 1) == GrimHoneypot.Verdict.START, "abort frees the hourly slot and the player");
         check(pot.onFlag(UUID.randomUUID(), "Reach", true, t + HOUR + 1) == GrimHoneypot.Verdict.START, "a new hour opens a new window");
 
+        // An abort from the previous hour must not decrement the current hour's quota.
+        pot = honeypot(true, 60 * SEC, 3 * HOUR, 1);
+        check(pot.onFlag(a, "Reach", true, t) == GrimHoneypot.Verdict.START, "old-hour observation starts");
+        check(pot.onFlag(b, "Reach", true, t + HOUR) == GrimHoneypot.Verdict.START, "new-hour observation starts");
+        pot.abort(a);
+        check(pot.onFlag(UUID.randomUUID(), "Reach", true, t + HOUR + 1) == GrimHoneypot.Verdict.IGNORE,
+                "aborting an old observation cannot free the new hour's slot");
+
+        pot = honeypot(true, 60 * SEC, 3 * HOUR, 0);
+        pot.onFlag(a, "Reach", true, t);
+        check(pot.remainingObserveMillis(a, t + 10 * SEC) == 50 * SEC,
+                "remaining observation time is measured from the first flag");
+        check(pot.remainingObserveMillis(a, t + 60 * SEC) == 0L,
+                "remaining observation time is zero at the original deadline");
+
         // ---- purge keeps observed players and drops expired ones
         pot = honeypot(true, 60 * SEC, HOUR, 0);
         pot.onFlag(a, "Reach", true, t);
