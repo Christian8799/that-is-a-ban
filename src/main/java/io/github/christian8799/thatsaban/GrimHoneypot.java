@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.BooleanSupplier;
 
 /**
  * Per-player honeypot cycle for GrimAC flags. It has no Bukkit dependency and is called from
@@ -108,6 +109,15 @@ final class GrimHoneypot {
      *                        violation level, ignored checks and that a clip can be recorded)
      */
     Verdict onFlag(UUID player, String check, boolean eligibleToStart, long now) {
+        return onFlag(player, check, eligibleToStart, () -> true, now);
+    }
+
+    /**
+     * The availability check is deferred until the player is armed and an eligible flag arrives.
+     * This avoids taking the replay-buffer lock for every flag during observation and re-arm.
+     */
+    Verdict onFlag(UUID player, String check, boolean eligibleToStart,
+                   BooleanSupplier clipAvailable, long now) {
         Settings current = settings;
         if (!current.enabled() || player == null) {
             return Verdict.IGNORE;
@@ -126,7 +136,7 @@ final class GrimHoneypot {
                 return entry; // ENFORCED
             }
             // Armed (never flagged, or the re-arm time has passed).
-            if (eligibleToStart) {
+            if (eligibleToStart && clipAvailable.getAsBoolean()) {
                 StartSlot slot = takeStart(current.maxStartsPerHour(), now);
                 if (slot.allowed()) {
                     Entry started = new Entry(now, now + current.observeMillis(),
