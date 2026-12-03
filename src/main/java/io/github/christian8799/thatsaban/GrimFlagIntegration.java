@@ -21,8 +21,9 @@ import java.util.function.Supplier;
  * Starts an evidence clip when GrimAC flags a player, optionally through a honeypot cycle.
  *
  * <p><b>Honeypot mode</b> ({@code grim.honeypot.enabled}): the first eligible flag of a player starts
- * an observation. For {@code observe-seconds} every Grim flag of that player is cancelled, so Grim
- * neither sets the player back nor punishes and the clip shows the cheating. When the time is up
+ * an observation. For {@code observe-seconds} every Grim flag of that player is cancelled, suppressing Grim's
+ * normal handling of those flags (including flag-triggered setbacks and punishments) so the clip
+ * can capture the behavior. Independent corrections that do not originate from a flag may still occur. When the time is up
  * (or the player leaves) the clip is saved as a report, Grim enforces normally again, and the
  * honeypot stays disarmed for that player for {@code rearm-hours}. In this mode the handler
  * <em>does</em> cancel flags; outside an observation it never changes Grim's decision.
