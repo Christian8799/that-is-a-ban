@@ -249,6 +249,14 @@ jobs:
           grep -q "Embedded Flashback adapter loaded for Minecraft 1.21.11." server.log
           grep -q "Report system initialized with embedded 60-second Flashback replay buffers." server.log
           grep -q "ProtocolLib integration enabled: admin spectator mode is available." server.log
+
+          # GrimAPI registration can be retried if the anti-cheat publishes its event bus late.
+          for attempt in $(seq 1 15); do
+            if grep -q "GrimAC .* detected: a replay clip is saved as a report when Grim flags a player." server.log; then
+              break
+            fi
+            sleep 2
+          done
           grep -q "GrimAC .* detected: a replay clip is saved as a report when Grim flags a player." server.log
 
           for plugin in LuckPerms ProtocolLib ThatsABan GrimAC CheatDetector FoxGate HandShaker; do
