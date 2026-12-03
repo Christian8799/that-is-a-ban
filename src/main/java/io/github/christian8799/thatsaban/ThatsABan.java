@@ -288,7 +288,7 @@ public final class ThatsABan extends JavaPlugin {
             version = 7;
         }
         if (version < 8) {
-            if (!getConfig().contains("grim.enabled")) getConfig().set("grim.enabled", true);
+            if (!getConfig().contains("grim.enabled")) getConfig().set("grim.enabled", false);
             if (!getConfig().contains("grim.min-violations")) getConfig().set("grim.min-violations", 1);
             if (!getConfig().contains("grim.cooldown-seconds")) getConfig().set("grim.cooldown-seconds", 60);
             if (!getConfig().contains("grim.max-clips-per-hour")) getConfig().set("grim.max-clips-per-hour", 60);
@@ -297,7 +297,7 @@ public final class ThatsABan extends JavaPlugin {
             version = 8;
         }
         if (version < 9) {
-            if (!getConfig().contains("grim.honeypot.enabled")) getConfig().set("grim.honeypot.enabled", true);
+            if (!getConfig().contains("grim.honeypot.enabled")) getConfig().set("grim.honeypot.enabled", false);
             if (!getConfig().contains("grim.honeypot.observe-seconds")) getConfig().set("grim.honeypot.observe-seconds", 60);
             if (!getConfig().contains("grim.honeypot.rearm-hours")) getConfig().set("grim.honeypot.rearm-hours", 3);
             version = 9;
