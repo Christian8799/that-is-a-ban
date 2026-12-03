@@ -159,14 +159,14 @@ reports:
   replay-retention-days: 0
 
 grim:
-  enabled: true
+  enabled: false
   min-violations: 1
   cooldown-seconds: 60
   max-clips-per-hour: 60
   ignored-checks: []
   notify-staff: true
   honeypot:
-    enabled: true
+    enabled: false
     observe-seconds: 60
     rearm-hours: 3
 
