@@ -67,7 +67,7 @@ final class GrimFlagPolicy {
      */
     long reserveTrigger(UUID player, String checkName, double violationsAfterFlag, long nowMillis) {
         Settings current = settings;
-        if (player == null || !eligible(checkName, violationsAfterFlag)) {
+        if (player == null || !eligible(current, checkName, violationsAfterFlag)) {
             return 0L;
         }
         long[] token = {0L};
@@ -108,7 +108,10 @@ final class GrimFlagPolicy {
 
     /** Stateless filter: enabled, not an ignored check, and the violation level is high enough. */
     boolean eligible(String checkName, double violationsAfterFlag) {
-        Settings current = settings;
+        return eligible(settings, checkName, violationsAfterFlag);
+    }
+
+    private static boolean eligible(Settings current, String checkName, double violationsAfterFlag) {
         if (!current.enabled()) {
             return false;
         }
