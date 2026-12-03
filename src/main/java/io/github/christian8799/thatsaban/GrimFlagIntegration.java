@@ -326,13 +326,16 @@ final class GrimFlagIntegration implements Listener {
                 return true;
             }
             if (verdict == GrimHoneypot.Verdict.START) {
-                String firstVerbose = evaluate(verboseSupplier);
                 try {
+                    String firstVerbose = evaluate(verboseSupplier);
                     plugin.getServer().getScheduler().runTask(plugin,
                             () -> beginObservation(id, name, firstVerbose));
-                } catch (RuntimeException disabling) {
-                    honeypot.abort(id); // plugin is shutting down: let Grim act
-                    return false;
+                } catch (RuntimeException | LinkageError failure) {
+                    honeypot.abort(id);
+                    throw failure; // fail open; do not leave an observation without an end task
+                } catch (VirtualMachineError | ThreadDeath fatal) {
+                    honeypot.abort(id);
+                    throw fatal;
                 }
                 return true;
             }
@@ -343,12 +346,16 @@ final class GrimFlagIntegration implements Listener {
         if (!policy.shouldTrigger(id, name, violations, now)) {
             return false;
         }
-        String detail = evaluate(verboseSupplier);
         try {
+            String detail = evaluate(verboseSupplier);
             plugin.getServer().getScheduler().runTask(plugin,
                     () -> startClip(id, name, violations, detail, now));
-        } catch (RuntimeException disabling) {
-            policy.refund(id, now); // plugin is shutting down
+        } catch (RuntimeException | LinkageError failure) {
+            policy.refund(id, now);
+            throw failure; // fail open and return the reserved rate-limit slot
+        } catch (VirtualMachineError | ThreadDeath fatal) {
+            policy.refund(id, now);
+            throw fatal;
         }
         return false;
     }
@@ -377,8 +384,13 @@ final class GrimFlagIntegration implements Listener {
         }
         long seconds = (remainingMillis + 999L) / 1000L;
         if (plugin.getConfig().getBoolean("grim.notify-staff", true)) {
-            reports.notifyStaffText(target.getName() + " was flagged by GrimAC (" + GrimFlagPolicy.clean(check)
-                    + "). Grim will not intervene for " + seconds + " s while the replay clip records the behavior.");
+            try {
+                reports.notifyStaffText(target.getName() + " was flagged by GrimAC (" + GrimFlagPolicy.clean(check)
+                        + "). Grim will not intervene for " + seconds + " s while the replay clip records the behavior.");
+            } catch (RuntimeException | LinkageError notificationFailure) {
+                plugin.getLogger().warning("Could not notify staff about a GrimAC honeypot observation: "
+                        + notificationFailure.getClass().getSimpleName());
+            }
         }
         long remainingTicks = Math.max(1L, (remainingMillis + 49L) / 50L);
         try {
@@ -406,9 +418,14 @@ final class GrimFlagIntegration implements Listener {
             return;
         }
         int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
-        if (!reports.submitAutomatic(target, GrimHoneypot.describe(summary, maxLength))) {
+        try {
+            if (!reports.submitAutomatic(target, GrimHoneypot.describe(summary, maxLength))) {
+                plugin.getLogger().warning("The honeypot observation of " + target.getName()
+                        + " ended, but the replay clip could not be started.");
+            }
+        } catch (RuntimeException | LinkageError failure) {
             plugin.getLogger().warning("The honeypot observation of " + target.getName()
-                    + " ended, but the replay clip could not be started.");
+                    + " ended, but report creation failed: " + failure.getClass().getSimpleName());
         }
     }
 
