@@ -343,18 +343,19 @@ final class GrimFlagIntegration implements Listener {
         }
 
         long now = System.currentTimeMillis();
-        if (!policy.shouldTrigger(id, name, violations, now)) {
+        long triggerToken = policy.reserveTrigger(id, name, violations, now);
+        if (triggerToken == 0L) {
             return false;
         }
         try {
             String detail = evaluate(verboseSupplier);
             plugin.getServer().getScheduler().runTask(plugin,
-                    () -> startClip(id, name, violations, detail, now));
+                    () -> startClip(id, name, violations, detail, triggerToken));
         } catch (RuntimeException | LinkageError failure) {
-            policy.refund(id, now);
+            policy.refund(id, triggerToken);
             throw failure; // fail open and return the reserved rate-limit slot
         } catch (VirtualMachineError | ThreadDeath fatal) {
-            policy.refund(id, now);
+            policy.refund(id, triggerToken);
             throw fatal;
         }
         return false;
@@ -430,10 +431,10 @@ final class GrimFlagIntegration implements Listener {
     }
 
     /** Main thread. */
-    private void startClip(UUID id, String check, double violations, String verbose, long triggeredAt) {
+    private void startClip(UUID id, String check, double violations, String verbose, long triggerToken) {
         Player target = plugin.getServer().getPlayer(id);
         if (target == null || !target.isOnline()) {
-            policy.refund(id, triggeredAt);
+            policy.refund(id, triggerToken);
             return;
         }
         int maxLength = Math.max(1, Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
