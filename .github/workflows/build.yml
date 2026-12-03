@@ -248,7 +248,7 @@ jobs:
           grep -q "Done (" server.log
           grep -q "Embedded Flashback adapter loaded for Minecraft 1.21.11." server.log
           grep -q "Report system initialized with embedded 60-second Flashback replay buffers." server.log
-          grep -q "ProtocolLib integration enabled: admin spectator mode is available." server.log
+          grep -q "Admin spectator packet mappings verified: 36 required packet types available." server.log
 
           # GrimAPI registration can be retried if the anti-cheat publishes its event bus late.
           for attempt in $(seq 1 15); do
