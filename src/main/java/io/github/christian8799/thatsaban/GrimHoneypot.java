@@ -17,8 +17,9 @@ import java.util.function.BooleanSupplier;
  *   armed --first eligible flag--> OBSERVING --observe time over / player leaves--> ENFORCED --rearm time over--> armed
  * </pre>
  *
- * While OBSERVING, every flag of the player is suppressed (the caller cancels Grim's flag), so Grim
- * neither sets the player back nor punishes, and the clip shows the behavior. While ENFORCED, Grim
+ * While OBSERVING, every flag of the player is suppressed (the caller cancels Grim's flag), so Grim's
+ * normal handling of those flags, including flag-triggered setbacks and punishments, is suppressed.
+ * Independent corrections that do not originate from a flag may still occur. While ENFORCED, Grim
  * acts normally and the honeypot ignores the player until the re-arm time has passed.
  *
  * <p>All times are monotonic milliseconds supplied by the caller. State lives in memory only: a
