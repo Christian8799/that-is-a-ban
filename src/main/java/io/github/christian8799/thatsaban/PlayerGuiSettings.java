@@ -45,17 +45,17 @@ final class PlayerGuiSettings implements Listener {
     void select(Player player, GuiVersion version) {
         if (BedrockForms.isBedrock(plugin, player)) {
             settings.setGuiVersion(player.getUniqueId(), version);
-            player.sendMessage("Java GUI preference set to " + version.name() + ".");
+            player.sendMessage(plugin.messages().chat("Java GUI preference set to " + version.name() + "."));
             openBedrockSettings(player);
             return;
         }
         if (version == GuiVersion.V2 && !supportsDialogs(player)) {
-            player.sendMessage("Your client does not support Minecraft dialogs. V1 remains active.");
+            player.sendMessage(plugin.messages().chat("Your client does not support Minecraft dialogs. V1 remains active."));
             openV1(player);
             return;
         }
         settings.setGuiVersion(player.getUniqueId(), version);
-        player.sendMessage("GUI version set to " + version.name() + ".");
+        player.sendMessage(plugin.messages().chat("GUI version set to " + version.name() + "."));
         open(player);
     }
 
