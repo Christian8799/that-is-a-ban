@@ -302,6 +302,11 @@ public final class ThatsABan extends JavaPlugin {
             if (!getConfig().contains("grim.honeypot.rearm-hours")) getConfig().set("grim.honeypot.rearm-hours", 3);
             version = 9;
         }
+        if (version < 10) {
+            getConfig().set("messages.en.prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> ");
+            getConfig().set("messages.de.prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> ");
+            version = 10;
+        }
         setEnglishMessageDefaults();
         setGermanMessageDefaults();
         getConfig().set("config-version", version);
@@ -311,7 +316,7 @@ public final class ThatsABan extends JavaPlugin {
 
     private void setEnglishMessageDefaults() {
         java.util.Map<String, String> defaults = java.util.Map.ofEntries(
-                java.util.Map.entry("prefix", "<gray>[<red>that-s-a-ban</red>]</gray> "),
+                java.util.Map.entry("prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> "),
                 java.util.Map.entry("usage", "<red>Usage: /offend <player>"),
                 java.util.Map.entry("player-not-found", "<red>Player <white><player></white> is not known to this server."),
                 java.util.Map.entry("bedrock-immune", "<yellow><player></yellow> is a Bedrock player and is immune to /offend."),
