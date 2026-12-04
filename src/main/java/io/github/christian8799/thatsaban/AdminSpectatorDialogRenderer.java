@@ -90,12 +90,12 @@ final class AdminSpectatorDialogRenderer implements Listener {
     private void openOffendConfirmation(Player player) {
         if (!canUse(player)) return;
         if (!player.hasPermission("thatsaban.offend")) {
-            player.sendMessage(Component.text("Missing permission: thatsaban.offend.", NamedTextColor.RED));
+            player.sendMessage(plugin.messages().chat(Component.text("Missing permission: thatsaban.offend.", NamedTextColor.RED)));
             return;
         }
         Player target = manager.currentTarget(player);
         if (target == null) {
-            player.sendMessage(Component.text("You are not currently spectating a player.", NamedTextColor.RED));
+            player.sendMessage(plugin.messages().chat(Component.text("You are not currently spectating a player.", NamedTextColor.RED)));
             openMain(player);
             return;
         }
@@ -114,8 +114,8 @@ final class AdminSpectatorDialogRenderer implements Listener {
 
     private boolean canUse(Player player) {
         if (!player.hasPermission("thatsaban.spectator") || !manager.isObserving(player)) {
-            player.sendMessage(Component.text(
-                    "You must have thatsaban.spectator and an active admin observation.", NamedTextColor.RED));
+            player.sendMessage(plugin.messages().chat(Component.text(
+                    "You must have thatsaban.spectator and an active admin observation.", NamedTextColor.RED)));
             return false;
         }
         return true;
@@ -162,36 +162,36 @@ final class AdminSpectatorDialogRenderer implements Listener {
                 UUID targetId = UUID.fromString(action.substring("select/".length()));
                 Player target = Bukkit.getPlayer(targetId);
                 if (target == null || target.getUniqueId().equals(player.getUniqueId())) {
-                    player.sendMessage(Component.text("That player is no longer available.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("That player is no longer available.", NamedTextColor.RED)));
                     openPlayers(player, 0);
                 } else if (manager.switchTarget(player, target)) {
-                    player.sendMessage(Component.text("Now spectating: " + target.getName(), NamedTextColor.GREEN));
+                    player.sendMessage(plugin.messages().chat(Component.text("Now spectating: " + target.getName(), NamedTextColor.GREEN)));
                     openMain(player);
                 } else {
-                    player.sendMessage(Component.text("Could not switch spectator target.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("Could not switch spectator target.", NamedTextColor.RED)));
                     openPlayers(player, 0);
                 }
             } catch (IllegalArgumentException ignored) {
-                player.sendMessage(Component.text("Invalid player selection.", NamedTextColor.RED));
+                player.sendMessage(plugin.messages().chat(Component.text("Invalid player selection.", NamedTextColor.RED)));
             }
         } else if (action.startsWith("confirm/")) {
             if (!player.hasPermission("thatsaban.offend")) {
-                player.sendMessage(Component.text("Missing permission: thatsaban.offend.", NamedTextColor.RED));
+                player.sendMessage(plugin.messages().chat(Component.text("Missing permission: thatsaban.offend.", NamedTextColor.RED)));
                 return;
             }
             try {
                 UUID confirmedTarget = UUID.fromString(action.substring("confirm/".length()));
                 Player currentTarget = manager.currentTarget(player);
                 if (currentTarget == null || !currentTarget.getUniqueId().equals(confirmedTarget)) {
-                    player.sendMessage(Component.text(
+                    player.sendMessage(plugin.messages().chat(Component.text(
                             "The observed player changed or went offline. Offend was not executed.",
-                            NamedTextColor.RED));
+                            NamedTextColor.RED)));
                     openMain(player);
                     return;
                 }
                 Bukkit.dispatchCommand(player, "offend " + currentTarget.getName());
             } catch (IllegalArgumentException ignored) {
-                player.sendMessage(Component.text("Invalid target. Offend was not executed.", NamedTextColor.RED));
+                player.sendMessage(plugin.messages().chat(Component.text("Invalid target. Offend was not executed.", NamedTextColor.RED)));
             }
         }
     }
