@@ -971,6 +971,8 @@ final class AdminSpectatorManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player quitter = event.getPlayer();
+        // A reconnect starts with a fresh client coordinate space and therefore needs a new offset.
+        permanentOffsets.remove(quitter.getUniqueId());
 
         // A quitting observer cannot be reliably teleported back: Bukkit may reject
         // teleports once the disconnect sequence has started. Do not leave a stale
