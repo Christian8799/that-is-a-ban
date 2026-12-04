@@ -24,6 +24,7 @@ public final class ThatsABan extends JavaPlugin {
         saveDefaultConfig();
         messages = new Messages(this);
         migrateConfig();
+        getServer().getScheduler().runTaskAsynchronously(this, new AutoUpdater(this)::checkForUpdates);
         store = new LinkStore(this);
         store.load();
         store.startAutosave();
