@@ -5,10 +5,12 @@ import org.bukkit.command.CommandExecutor;
 
 /** Loaded only when ProtocolLib is enabled and its API is present. */
 final class ProtocolLibFeatures implements SpectatorIntegration {
+    private final ThatsABan plugin;
     private final AdminSpectatorManager manager;
     private final AdminSpectatorMenu menu;
 
     ProtocolLibFeatures(ThatsABan plugin, VanishIntegration vanish, PlayerGuiSettings guiSettings) {
+        this.plugin = plugin;
         try {
             manager = new AdminSpectatorManager(plugin, vanish);
             menu = new AdminSpectatorMenu(plugin, manager, guiSettings);
@@ -25,7 +27,7 @@ final class ProtocolLibFeatures implements SpectatorIntegration {
 
     @Override
     public CommandExecutor command() {
-        return new AdminSpectatorCommand(manager, menu);
+        return new AdminSpectatorCommand(plugin, manager, menu);
     }
 
     @Override
