@@ -183,7 +183,7 @@ public final class ThatsABan extends JavaPlugin {
 
     private void registerSpectatorFeature() {
         if (!getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
-            registerCommand("adminspec", new FeatureUnavailableCommand(
+            registerCommand("adminspec", new FeatureUnavailableCommand(this,
                     messages.text("feature-protocollib-missing")));
             warnFeatureDisabled("Admin-Spectator (ProtocolLib)", messages.text("log-protocollib-missing"));
             return;
@@ -195,7 +195,7 @@ public final class ThatsABan extends JavaPlugin {
             getLogger().info(messages.text("log-protocollib-enabled"));
         } catch (LinkageError | RuntimeException ex) {
             spectatorFeature = null;
-            registerCommand("adminspec", new FeatureUnavailableCommand(
+            registerCommand("adminspec", new FeatureUnavailableCommand(this,
                     messages.text("feature-protocollib-incompatible")));
             warnFeatureDisabled("Admin-Spectator (ProtocolLib)", ex);
         }
