@@ -66,15 +66,15 @@ final class PlayerReportGui implements Listener {
 
     private boolean canReport(Player player) {
         if (!player.hasPermission("thatsaban.report")) {
-            player.sendMessage(Component.text("You do not have permission to report players."));
+            player.sendMessage(plugin.messages().chat(Component.text("You do not have permission to report players.")));
             return false;
         }
         if (!plugin.getConfig().getBoolean("reports.enabled", true)) {
-            player.sendMessage(Component.text("The report system is currently disabled."));
+            player.sendMessage(plugin.messages().chat(Component.text("The report system is currently disabled.")));
             return false;
         }
         if (Bukkit.getOnlinePlayers().stream().noneMatch(target -> !target.getUniqueId().equals(player.getUniqueId()))) {
-            player.sendMessage(Component.text("There are no other players online to report."));
+            player.sendMessage(plugin.messages().chat(Component.text("There are no other players online to report.")));
             return false;
         }
         return true;
@@ -144,14 +144,14 @@ final class PlayerReportGui implements Listener {
     private void beginChatReason(Player reporter, UUID targetId) {
         Player target = Bukkit.getPlayer(targetId);
         if (!canReport(reporter) || target == null || !target.isOnline()) {
-            reporter.sendMessage(Component.text("That player is no longer online. Please choose again."));
+            reporter.sendMessage(plugin.messages().chat(Component.text("That player is no longer online. Please choose again.")));
             openInventoryPlayers(reporter, 0);
             return;
         }
         pendingChatReasons.put(reporter.getUniqueId(), targetId);
         reporter.closeInventory();
-        reporter.sendMessage(Component.text("Enter the report reason in chat. Type cancel to abort.",
-                net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+        reporter.sendMessage(plugin.messages().chat(Component.text("Enter the report reason in chat. Type cancel to abort.",
+                net.kyori.adventure.text.format.NamedTextColor.YELLOW)));
     }
 
     @EventHandler
@@ -164,7 +164,7 @@ final class PlayerReportGui implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!reporter.isOnline()) return;
             if (reason.equalsIgnoreCase("cancel")) {
-                reporter.sendMessage(Component.text("Report cancelled."));
+                reporter.sendMessage(plugin.messages().chat(Component.text("Report cancelled.")));
                 return;
             }
             submit(reporter, targetId, reason);
@@ -208,7 +208,7 @@ final class PlayerReportGui implements Listener {
     private void openDialogReason(Player player, UUID targetId) {
         Player target = Bukkit.getPlayer(targetId);
         if (!canReport(player) || target == null || !target.isOnline()) {
-            player.sendMessage(Component.text("That player is no longer online."));
+            player.sendMessage(plugin.messages().chat(Component.text("That player is no longer online.")));
             openDialogPlayers(player, 0);
             return;
         }
@@ -252,13 +252,13 @@ final class PlayerReportGui implements Listener {
                 DialogResponseView response = event.getDialogResponseView();
                 String reason = response == null ? null : response.getText("reason");
                 if (reason == null) {
-                    player.sendMessage(Component.text("The report reason could not be read. Please try again."));
+                    player.sendMessage(plugin.messages().chat(Component.text("The report reason could not be read. Please try again.")));
                     openDialogReason(player, targetId);
                 } else {
                     submit(player, targetId, reason);
                 }
             } catch (IllegalArgumentException ignored) {
-                player.sendMessage(Component.text("Invalid report target."));
+                player.sendMessage(plugin.messages().chat(Component.text("Invalid report target.")));
             }
         }
     }
@@ -293,7 +293,7 @@ final class PlayerReportGui implements Listener {
     private void openBedrockReason(Player player, UUID targetId) {
         Player target = Bukkit.getPlayer(targetId);
         if (!canReport(player) || target == null || !target.isOnline()) {
-            player.sendMessage(Component.text("That player is no longer online. Please choose again."));
+            player.sendMessage(plugin.messages().chat(Component.text("That player is no longer online. Please choose again.")));
             openBedrockPlayers(player, 0);
             return;
         }
@@ -307,7 +307,7 @@ final class PlayerReportGui implements Listener {
         if (!canReport(reporter)) return;
         Player target = Bukkit.getPlayer(targetId);
         if (target == null || !target.isOnline()) {
-            reporter.sendMessage(Component.text("That player is no longer online. Your report was not submitted."));
+            reporter.sendMessage(plugin.messages().chat(Component.text("That player is no longer online. Your report was not submitted.")));
             return;
         }
         reports.submit(reporter, target, reason == null ? "" : reason.trim());
