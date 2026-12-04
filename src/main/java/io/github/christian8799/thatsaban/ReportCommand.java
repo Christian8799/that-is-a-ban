@@ -29,8 +29,8 @@ final class ReportCommand {
                                     if (sender instanceof Player player) {
                                         gui.open(player);
                                     } else {
-                                        sender.sendMessage(Component.text("Only players can open the report menu.",
-                                                NamedTextColor.RED));
+                                        sender.sendMessage(plugin.messages().chat(Component.text("Only players can open the report menu.",
+                                                NamedTextColor.RED)));
                                     }
                                     return Command.SINGLE_SUCCESS;
                                 })
@@ -50,15 +50,15 @@ final class ReportCommand {
                                                 .executes(context -> {
                                                     CommandSender sender = context.getSource().getSender();
                                                     if (!(sender instanceof Player reporter)) {
-                                                        sender.sendMessage(Component.text("Only players can submit reports.",
-                                                                NamedTextColor.RED));
+                                                        sender.sendMessage(plugin.messages().chat(Component.text("Only players can submit reports.",
+                                                                NamedTextColor.RED)));
                                                         return Command.SINGLE_SUCCESS;
                                                     }
                                                     Player target = Bukkit.getPlayerExact(
                                                             StringArgumentType.getString(context, "player"));
                                                     if (target == null) {
-                                                        reporter.sendMessage(Component.text("That player is not online.",
-                                                                NamedTextColor.RED));
+                                                        reporter.sendMessage(plugin.messages().chat(Component.text("That player is not online.",
+                                                                NamedTextColor.RED)));
                                                     } else {
                                                         reports.submit(reporter, target,
                                                                 StringArgumentType.getString(context, "Message").trim());
