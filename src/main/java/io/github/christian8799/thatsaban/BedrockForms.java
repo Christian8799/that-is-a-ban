@@ -36,7 +36,7 @@ final class BedrockForms {
     static void show(Plugin plugin, Player player, String title, String content, List<Action> actions) {
         ApiHandle handle = api(plugin);
         if (handle == null) {
-            player.sendMessage("Bedrock forms are unavailable. Please contact an administrator.");
+            player.sendMessage(plugin.messages().chat("Bedrock forms are unavailable. Please contact an administrator."));
             return;
         }
         try {
@@ -62,7 +62,7 @@ final class BedrockForms {
                               String label, String placeholder, Consumer<String> callback) {
         ApiHandle handle = api(plugin);
         if (handle == null) {
-            player.sendMessage("Bedrock forms are unavailable. Please contact an administrator.");
+            player.sendMessage(plugin.messages().chat("Bedrock forms are unavailable. Please contact an administrator."));
             return;
         }
         try {
@@ -82,7 +82,7 @@ final class BedrockForms {
                 } catch (ReflectiveOperationException ex) {
                     plugin.getLogger().warning("Could not read Bedrock report input: "
                             + ex.getClass().getSimpleName());
-                    player.sendMessage("The report reason could not be read. Please try again.");
+                    player.sendMessage(plugin.messages().chat("The report reason could not be read. Please try again."));
                 }
             });
             builderType.getMethod("validResultHandler", Consumer.class).invoke(builder, resultHandler);
@@ -105,7 +105,7 @@ final class BedrockForms {
         if (send == null) throw new NoSuchMethodException("sendForm(UUID, FormBuilder)");
         Object result = send.invoke(handle.instance(), player.getUniqueId(), builder);
         if (Boolean.FALSE.equals(result)) {
-            player.sendMessage("The Bedrock form could not be sent. Please try again.");
+            player.sendMessage(plugin.messages().chat("The Bedrock form could not be sent. Please try again."));
         }
     }
 
@@ -113,7 +113,7 @@ final class BedrockForms {
         plugin.getLogger().warning("Could not open Bedrock form for " + player.getUniqueId()
                 + ": " + ex.getClass().getSimpleName()
                 + (ex.getMessage() == null ? "" : " - " + ex.getMessage()));
-        player.sendMessage("The Bedrock form could not be opened. Please try again.");
+        player.sendMessage(plugin.messages().chat("The Bedrock form could not be opened. Please try again."));
     }
 
     private static ApiHandle api(Plugin plugin) {
