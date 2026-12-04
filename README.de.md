@@ -109,13 +109,16 @@ Die aktive Konfigurationsdatei liegt unter:
 plugins/ThatsABan/config.yml
 ~~~
 
-Alle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config.yml sind in den folgenden Abschnitten aufgeführt. Der vollständige Standardinhalt steht hier ebenfalls als Vorlage.
+Der Auto-Updater lädt ausschließlich erfolgreich getestete Builds des GitHub-main-Branches. Die JAR wird per SHA-256 geprüft und für den nächsten vollständigen Serverneustart in plugins/update bereitgelegt; ein laufendes Plugin wird nicht zur Laufzeit ersetzt. Mit updater.enabled: false lässt sich die Prüfung deaktivieren.\n\nAlle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config.yml sind in den folgenden Abschnitten aufgeführt. Der vollständige Standardinhalt steht hier ebenfalls als Vorlage.
 
 ### Vollständige Standardkonfiguration
 
 ~~~yaml
 # that-s-a-ban - Konfiguration
 config-version: 10
+
+updater:
+  enabled: true # Prüft beim Start den main-Branch und legt Updates für den nächsten Neustart ab.
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -216,6 +219,7 @@ messages:
 | Schlüssel | Standard | Bedeutung und zulässige Werte |
 |---|---:|---|
 | config-version | 10 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
+| updater.enabled | true | Prüft beim Serverstart den neuesten erfolgreichen Build von GitHub/main. Verifizierte Updates werden in plugins/update abgelegt und beim nächsten vollständigen Serverneustart installiert. false deaktiviert die Prüfung. |
 | layer2.marker-permission | thatsaban.layer2 | LuckPerms-Marker, der einen Spieler als Layer 2 kennzeichnet. Muss mit der für den Server gewünschten Marker-Node übereinstimmen. |
 | layer2.negated-permissions | foxav.bypass, handshaker.bypass | Liste der Bypass-Permissions, die That'sABan einem Layer-2-Spieler entzieht beziehungsweise negiert. Passe die Nodes an deine Anti-Cheat-Plugins an. |
 | layer2.exempt-permission | thatsaban.exempt | Spieler mit dieser Permission sind von /offend und der IP-Kopplung ausgenommen. |
