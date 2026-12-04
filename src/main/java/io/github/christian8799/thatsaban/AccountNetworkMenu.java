@@ -50,11 +50,11 @@ final class AccountNetworkMenu implements Listener {
             return;
         }
         if (!viewer.hasPermission("thatsaban.network") && !viewer.hasPermission("thatsaban.admin")) {
-            viewer.sendMessage("Missing permission: thatsaban.network.");
+            viewer.sendMessage(plugin.messages().chat("Missing permission: thatsaban.network."));
             return;
         }
         if (!plugin.getConfig().getBoolean("alt-detection.enabled", false)) {
-            viewer.sendMessage("Alt-account detection is disabled.");
+            viewer.sendMessage(plugin.messages().chat("Alt-account detection is disabled."));
             return;
         }
         LinkStore.NetworkSnapshot graph = store.network(rootId, depth, 50);
