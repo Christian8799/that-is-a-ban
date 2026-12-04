@@ -7,10 +7,15 @@ import org.bukkit.command.TabCompleter;
 import java.util.List;
 
 final class FeatureUnavailableCommand implements CommandExecutor, TabCompleter {
+    private final ThatsABan plugin;
     private final String message;
-    FeatureUnavailableCommand(String message) { this.message = message; }
+
+    FeatureUnavailableCommand(ThatsABan plugin, String message) {
+        this.plugin = plugin;
+        this.message = message;
+    }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        sender.sendMessage(message);
+        sender.sendMessage(plugin.messages().chat(message));
         return true;
     }
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
