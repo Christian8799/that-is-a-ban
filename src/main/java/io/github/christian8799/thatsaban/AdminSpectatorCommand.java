@@ -13,10 +13,12 @@ import java.util.Locale;
 import java.util.UUID;
 
 final class AdminSpectatorCommand implements CommandExecutor, TabCompleter {
+    private final ThatsABan plugin;
     private final AdminSpectatorManager manager;
     private final AdminSpectatorMenu menu;
 
-    AdminSpectatorCommand(AdminSpectatorManager manager, AdminSpectatorMenu menu) {
+    AdminSpectatorCommand(ThatsABan plugin, AdminSpectatorManager manager, AdminSpectatorMenu menu) {
+        this.plugin = plugin;
         this.manager = manager;
         this.menu = menu;
     }
