@@ -38,8 +38,6 @@ final class AutoUpdater {
     }
 
     void checkForUpdates() {
-        if (!plugin.getConfig().getBoolean("updater.enabled", true)) return;
-
         try {
             String installedCommit = installedCommit();
             if (installedCommit == null || !installedCommit.matches("[0-9a-f]{40}")) {
