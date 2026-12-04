@@ -1,5 +1,7 @@
 package io.github.christian8799.thatsaban;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -36,7 +38,7 @@ final class BedrockForms {
     static void show(Plugin plugin, Player player, String title, String content, List<Action> actions) {
         ApiHandle handle = api(plugin);
         if (handle == null) {
-            player.sendMessage(plugin.messages().chat("Bedrock forms are unavailable. Please contact an administrator."));
+            player.sendMessage(chat(plugin, "Bedrock forms are unavailable. Please contact an administrator."));
             return;
         }
         try {
@@ -52,7 +54,7 @@ final class BedrockForms {
                         Bukkit.getScheduler().runTask(plugin, action.callback());
                 button.invoke(builder, action.label(), callback);
             }
-            send(handle, player, builder);
+            send(plugin, handle, player, builder);
         } catch (ReflectiveOperationException | LinkageError ex) {
             logFailure(plugin, player, ex);
         }
@@ -92,7 +94,7 @@ final class BedrockForms {
         }
     }
 
-    private static void send(ApiHandle handle, Player player, Object builder) throws ReflectiveOperationException {
+    private static void send(Plugin plugin, ApiHandle handle, Player player, Object builder) throws ReflectiveOperationException {
         Method send = null;
         for (Method method : handle.apiType().getMethods()) {
             if (method.getName().equals("sendForm") && method.getParameterCount() == 2
@@ -114,6 +116,11 @@ final class BedrockForms {
                 + ": " + ex.getClass().getSimpleName()
                 + (ex.getMessage() == null ? "" : " - " + ex.getMessage()));
         player.sendMessage(plugin.messages().chat("The Bedrock form could not be opened. Please try again."));
+    }
+
+    private static Component chat(Plugin plugin, String message) {
+        if (plugin instanceof ThatsABan thatsABan) return thatsABan.messages().chat(message);
+        return Component.text(message, NamedTextColor.GRAY);
     }
 
     private static ApiHandle api(Plugin plugin) {
