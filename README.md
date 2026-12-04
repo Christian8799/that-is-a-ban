@@ -140,6 +140,9 @@ The active file is `plugins/ThatsABan/config.yml`. Every operator-editable optio
 # That's a Ban configuration (values match the shipped defaults)
 config-version: 10
 
+updater:
+  enabled: true # Check GitHub main on startup; stage verified updates for the next restart.
+
 layer2:
   marker-permission: "thatsaban.layer2"
   negated-permissions:
@@ -228,7 +231,7 @@ messages:
 - YAML indentation matters. Use spaces, never tabs.
 - Indent list entries below their key and prefix each item with `-`.
 - Quote strings containing special characters, colons, or MiniMessage tags.
-- `config-version` is an internal migration version. Do not change it manually.
+- `config-version` is an internal migration version. Do not change it manually.\n- The auto-updater only stages successfully tested builds from GitHub `main`; it never replaces a running JAR. Set `updater.enabled: false` to disable it.
 - Older configuration files may be migrated and receive privacy-friendly defaults.
 - Changes take effect after the next server/plugin start.
 
@@ -237,6 +240,7 @@ messages:
 | Key | Default | Description and accepted values |
 |---|---|---|
 | `config-version` | `10` | Internal migration version. Do not edit manually. |
+| `updater.enabled` | `true` | Checks the latest successful GitHub `main` build on startup. SHA-256-verified updates are staged in `plugins/update` and installed on the next full server restart. Set to `false` to disable. |
 | `layer2.marker-permission` | `thatsaban.layer2` | LuckPerms marker node identifying a Layer 2 player. |
 | `layer2.negated-permissions` | `foxav.bypass`, `handshaker.bypass` | List of bypass nodes removed/negated for Layer 2 players. Adapt these to your installed anti-cheat plugins. |
 | `layer2.exempt-permission` | `thatsaban.exempt` | Players with this node are exempt from `/offend` and IP linking. |
