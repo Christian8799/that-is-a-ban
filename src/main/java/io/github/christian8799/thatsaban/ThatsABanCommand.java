@@ -30,7 +30,7 @@ final class ThatsABanCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1 && args[0].equalsIgnoreCase("settings")) {
             if (!(sender instanceof org.bukkit.entity.Player player)) {
-                sender.sendMessage("This setting can only be opened in-game.");
+                sender.sendMessage(plugin.messages().chat("This setting can only be opened in-game."));
                 return true;
             }
             playerGuiSettings.open(player);
