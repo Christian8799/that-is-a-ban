@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 final class AutoUpdater {
     private static final String REPOSITORY = "Christian8799/that-is-a-ban";
     private static final String USER_AGENT = "ThatsABan-AutoUpdater/1.0";
-    private static final Pattern COMMIT_SHA = Pattern.compile("\\\"sha\\\"\\s*:\\s*\\\"([0-9a-f]{40})\\\"");
+    private static final Pattern COMMIT_SHA = Pattern.compile("\"sha\"\\s*:\\s*\"([0-9a-f]{40})\"");
     private static final Pattern CHECKSUM = Pattern.compile("^([0-9a-fA-F]{64})\\s+.*$", Pattern.MULTILINE);
     private static final int MAX_JAR_BYTES = 100 * 1024 * 1024;
 
