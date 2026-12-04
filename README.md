@@ -231,7 +231,8 @@ messages:
 - YAML indentation matters. Use spaces, never tabs.
 - Indent list entries below their key and prefix each item with `-`.
 - Quote strings containing special characters, colons, or MiniMessage tags.
-- `config-version` is an internal migration version. Do not change it manually.\n- The auto-updater only stages successfully tested builds from GitHub `main`; it never replaces a running JAR. Set `updater.enabled: false` to disable it.
+- `config-version` is an internal migration version. Do not change it manually.
+- The auto-updater only stages successfully tested builds from GitHub `main`; it never replaces a running JAR. Set `updater.enabled: false` to disable it.
 - Older configuration files may be migrated and receive privacy-friendly defaults.
 - Changes take effect after the next server/plugin start.
 
