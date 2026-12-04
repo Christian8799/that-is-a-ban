@@ -303,8 +303,14 @@ public final class ThatsABan extends JavaPlugin {
             version = 9;
         }
         if (version < 10) {
-            getConfig().set("messages.en.prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> ");
-            getConfig().set("messages.de.prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> ");
+            String previousPrefix = "<gray>[<red>that-s-a-ban</red>]</gray> ";
+            String updatedPrefix = "<red>that's a ban</red> <dark_gray>»</dark_gray> ";
+            if (previousPrefix.equals(getConfig().getString("messages.en.prefix"))) {
+                getConfig().set("messages.en.prefix", updatedPrefix);
+            }
+            if (previousPrefix.equals(getConfig().getString("messages.de.prefix"))) {
+                getConfig().set("messages.de.prefix", updatedPrefix);
+            }
             version = 10;
         }
         setEnglishMessageDefaults();
