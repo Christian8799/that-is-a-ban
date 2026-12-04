@@ -33,7 +33,7 @@ final class AccountNetworkBedrockRenderer {
     void open(Player viewer, UUID rootId, int depth) {
         if (!allowed(viewer)) return;
         if (depth < 1 || depth > 3) {
-            viewer.sendMessage("Network depth must be between 1 and 3.");
+            viewer.sendMessage(plugin.messages().chat("Network depth must be between 1 and 3."));
             return;
         }
         Deque<UUID> stack = new ArrayDeque<>();
@@ -110,11 +110,11 @@ final class AccountNetworkBedrockRenderer {
 
     private boolean allowed(Player viewer) {
         if (!viewer.hasPermission("thatsaban.network") && !viewer.hasPermission("thatsaban.admin")) {
-            viewer.sendMessage("Missing permission: thatsaban.network.");
+            viewer.sendMessage(plugin.messages().chat("Missing permission: thatsaban.network."));
             return false;
         }
         if (!plugin.getConfig().getBoolean("alt-detection.enabled", false)) {
-            viewer.sendMessage("Alt-account detection is disabled.");
+            viewer.sendMessage(plugin.messages().chat("Alt-account detection is disabled."));
             return false;
         }
         return true;
