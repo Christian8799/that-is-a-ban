@@ -109,19 +109,19 @@ final class ReportsBedrockRenderer {
         if (current == null || current.status() != ReportManager.Status.OPEN || current.replayPath() == null
                 || (!player.hasPermission("thatsaban.replay.view")
                 && !player.hasPermission("thatsaban.reports") && !player.hasPermission("thatsaban.admin"))) {
-            player.sendMessage("You cannot request this replay.");
+            player.sendMessage(plugin.messages().chat("You cannot request this replay."));
             openList(player, 0);
             return;
         }
         if (!plugin.requestReportReplay(player, id)) {
-            player.sendMessage("The replay transfer bridge is unavailable.");
+            player.sendMessage(plugin.messages().chat("The replay transfer bridge is unavailable."));
         }
         openDetails(player, current);
     }
 
     private boolean allowed(Player player) {
         if (!player.hasPermission("thatsaban.reports") && !player.hasPermission("thatsaban.admin")) {
-            player.sendMessage("You do not have permission to view reports.");
+            player.sendMessage(plugin.messages().chat("You do not have permission to view reports."));
             return false;
         }
         return true;
