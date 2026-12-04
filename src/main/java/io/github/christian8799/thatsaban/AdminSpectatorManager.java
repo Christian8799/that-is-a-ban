@@ -39,7 +39,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class AdminSpectatorManager implements Listener {
-    private final JavaPlugin plugin;
+    private final ThatsABan plugin;
     private final ProtocolManager protocol;
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final Set<UUID> restoring = ConcurrentHashMap.newKeySet();
@@ -85,7 +85,7 @@ final class AdminSpectatorManager implements Listener {
         int offsetZ() { return offsetZ; }
     }
 
-    AdminSpectatorManager(JavaPlugin plugin, VanishIntegration vanish) {
+    AdminSpectatorManager(ThatsABan plugin, VanishIntegration vanish) {
         this.plugin = plugin;
         this.vanish = vanish;
         if (Bukkit.getPluginManager().getPlugin("ProtocolLib") == null) {
