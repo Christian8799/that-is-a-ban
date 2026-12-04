@@ -67,7 +67,8 @@ final class AutoUpdater {
                 throw new IOException("Downloaded JAR failed SHA-256 verification.");
             }
 
-            Path currentJar = plugin.getFile().toPath();
+            Path currentJar = Path.of(plugin.getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (!Files.isRegularFile(currentJar)) throw new IOException("Could not locate the installed plugin JAR.");
             Path updateDirectory = currentJar.getParent().resolve("update");
             Files.createDirectories(updateDirectory);
             Path stagedJar = updateDirectory.resolve(currentJar.getFileName().toString());
