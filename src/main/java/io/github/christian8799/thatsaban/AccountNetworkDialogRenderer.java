@@ -47,7 +47,7 @@ final class AccountNetworkDialogRenderer implements Listener {
     void open(Player viewer, UUID rootId, int depth) {
         if (!allowed(viewer)) return;
         if (depth < 1 || depth > 3) {
-            viewer.sendMessage(Component.text("Network depth must be between 1 and 3.", NamedTextColor.RED));
+            viewer.sendMessage(plugin.messages().chat(Component.text("Network depth must be between 1 and 3.", NamedTextColor.RED)));
             return;
         }
         Deque<UUID> stack = new ArrayDeque<>();
@@ -59,11 +59,11 @@ final class AccountNetworkDialogRenderer implements Listener {
 
     private boolean allowed(Player viewer) {
         if (!viewer.hasPermission("thatsaban.network") && !viewer.hasPermission("thatsaban.admin")) {
-            viewer.sendMessage(Component.text("Missing permission: thatsaban.network.", NamedTextColor.RED));
+            viewer.sendMessage(plugin.messages().chat(Component.text("Missing permission: thatsaban.network.", NamedTextColor.RED)));
             return false;
         }
         if (!plugin.getConfig().getBoolean("alt-detection.enabled", false)) {
-            viewer.sendMessage(Component.text("Alt-account detection is disabled.", NamedTextColor.RED));
+            viewer.sendMessage(plugin.messages().chat(Component.text("Alt-account detection is disabled.", NamedTextColor.RED)));
             return false;
         }
         return true;
@@ -163,7 +163,7 @@ final class AccountNetworkDialogRenderer implements Listener {
                 stack.push(selected);
                 render(player, selected, depth, 0);
             } catch (IllegalArgumentException ignored) {
-                player.sendMessage(Component.text("Invalid account selection.", NamedTextColor.RED));
+                player.sendMessage(plugin.messages().chat(Component.text("Invalid account selection.", NamedTextColor.RED)));
             }
         } else if (action.equals("back")) {
             if (stack.size() > 1) stack.pop();
