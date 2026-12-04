@@ -75,8 +75,10 @@ jobs:
         with:
           name: ThatsABan-multiversion
           path: build/libs
-      - name: Create SHA-256 checksum
-        run: sha256sum build/libs/ThatsABan-1.2.0.jar > build/libs/ThatsABan-1.2.0.jar.sha256
+      - name: Prepare stable updater asset and SHA-256 checksum
+        run: |
+          cp build/libs/ThatsABan-1.2.0.jar build/libs/ThatsABan.jar
+          sha256sum build/libs/ThatsABan.jar > build/libs/ThatsABan.jar.sha256
       - name: Publish immutable main-branch build
         uses: softprops/action-gh-release@v2
         with:
@@ -87,8 +89,8 @@ jobs:
           prerelease: true
           make_latest: false
           files: |
-            build/libs/ThatsABan-1.2.0.jar
-            build/libs/ThatsABan-1.2.0.jar.sha256
+            build/libs/ThatsABan.jar
+            build/libs/ThatsABan.jar.sha256
 
   paper-integration-test:
     needs: build
