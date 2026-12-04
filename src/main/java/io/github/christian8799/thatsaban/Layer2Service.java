@@ -217,7 +217,7 @@ final class Layer2Service {
         var message = plugin.messages().get(messageKey, Placeholder.unparsed("player", player));
         Bukkit.getScheduler().runTask(plugin, () -> Bukkit.getOnlinePlayers().stream()
                 .filter(recipient -> recipient.hasPermission("thatsaban.notify"))
-                .forEach(recipient -> recipient.sendMessage(message)));
+                .forEach(recipient -> recipient.sendMessage(plugin.messages().chat(message))));
     }
 
     private boolean ignored(InetAddress address) {
