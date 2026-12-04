@@ -60,7 +60,7 @@ public final class ThatsABan extends JavaPlugin {
                 new LoginListener(this, luckPerms, bedrock, countryFilter), this);
 
         registerCommand("offend", luckPerms == null
-                ? new FeatureUnavailableCommand(messages.text("feature-luckperms-required"))
+                ? new FeatureUnavailableCommand(this, messages.text("feature-luckperms-required"))
                 : luckPerms.offendCommand());
         org.bukkit.command.CommandExecutor privacyCommand = luckPerms == null
                 ? new PrivacyStoreCommand(this, store)
