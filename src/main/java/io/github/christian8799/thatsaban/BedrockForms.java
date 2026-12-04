@@ -88,7 +88,7 @@ final class BedrockForms {
                 }
             });
             builderType.getMethod("validResultHandler", Consumer.class).invoke(builder, resultHandler);
-            send(handle, player, builder);
+            send(plugin, handle, player, builder);
         } catch (ReflectiveOperationException | LinkageError ex) {
             logFailure(plugin, player, ex);
         }
