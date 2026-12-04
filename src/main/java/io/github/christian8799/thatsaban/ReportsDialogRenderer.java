@@ -139,7 +139,7 @@ final class ReportsDialogRenderer implements Listener {
             case "view" -> {
                 ReportManager.ReportEntry entry = reports.find(value);
                 if (entry == null) {
-                    player.sendMessage(Component.text("This report no longer exists.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("This report no longer exists.", NamedTextColor.RED)));
                     openList(player, 0);
                 } else openDetails(player, entry);
             }
@@ -149,11 +149,11 @@ final class ReportsDialogRenderer implements Listener {
                         || (!player.hasPermission("thatsaban.replay.view")
                         && !player.hasPermission("thatsaban.reports")
                         && !player.hasPermission("thatsaban.admin"))) {
-                    player.sendMessage(Component.text("You cannot request this replay.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("You cannot request this replay.", NamedTextColor.RED)));
                     return;
                 }
                 if (!plugin.requestReportReplay(player, value)) {
-                    player.sendMessage(Component.text("The replay transfer bridge is unavailable.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("The replay transfer bridge is unavailable.", NamedTextColor.RED)));
                 }
                 openDetails(player, entry);
             }

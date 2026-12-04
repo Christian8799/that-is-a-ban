@@ -143,39 +143,39 @@ final class ReportManager implements Listener {
 
     boolean submit(Player reporter, Player target, String reason) {
         if (storageWriteBlocked) {
-            reporter.sendMessage(Component.text("Reports are temporarily disabled due to a storage error. Please notify the staff team.",
-                    NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("Reports are temporarily disabled due to a storage error. Please notify the staff team.",
+                    NamedTextColor.RED)));
             return false;
         }
         if (!plugin.getConfig().getBoolean("reports.enabled", true)) {
-            reporter.sendMessage(Component.text("The report system is disabled.", NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("The report system is disabled.", NamedTextColor.RED)));
             return false;
         }
         if (!clipCaptureAvailable) {
-            reporter.sendMessage(Component.text("Reports are currently unavailable.", NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("Reports are currently unavailable.", NamedTextColor.RED)));
             return false;
         }
         if (reporter.getUniqueId().equals(target.getUniqueId())) {
-            reporter.sendMessage(Component.text("You cannot report yourself.", NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("You cannot report yourself.", NamedTextColor.RED)));
             return false;
         }
 
         int maxLength = Math.max(1,
                 Math.min(1000, plugin.getConfig().getInt("reports.max-reason-length", 200)));
         if (reason.isBlank() || reason.length() > maxLength) {
-            reporter.sendMessage(Component.text("The reason must be between 1 and " + maxLength
-                    + " characters long.", NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("The reason must be between 1 and " + maxLength
+                    + " characters long.", NamedTextColor.RED)));
             return false;
         }
 
         try {
             if (!clips.isArmed(target) || !clips.isReady(target)) {
-                reporter.sendMessage(Component.text("The replay buffer has not collected " + clips.windowSeconds() + " seconds yet. Please try again later.",
-                        NamedTextColor.RED));
+                reporter.sendMessage(plugin.messages().chat(Component.text("The replay buffer has not collected " + clips.windowSeconds() + " seconds yet. Please try again later.",
+                        NamedTextColor.RED)));
                 return false;
             }
         } catch (RuntimeException | LinkageError ex) {
-            reporter.sendMessage(Component.text("The replay system is currently unavailable.", NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("The replay system is currently unavailable.", NamedTextColor.RED)));
             return false;
         }
 
@@ -185,8 +185,8 @@ final class ReportManager implements Listener {
         Long lastReport = cooldowns.get(reporter.getUniqueId());
         if (lastReport != null && now - lastReport < cooldownMillis) {
             long remaining = Math.max(1, (cooldownMillis - (now - lastReport) + 999) / 1000);
-            reporter.sendMessage(Component.text("Please wait another " + remaining
-                    + " seconds before reporting another player.", NamedTextColor.RED));
+            reporter.sendMessage(plugin.messages().chat(Component.text("Please wait another " + remaining
+                    + " seconds before reporting another player.", NamedTextColor.RED)));
             return false;
         }
 
@@ -196,7 +196,7 @@ final class ReportManager implements Listener {
 
         if (!startClip(entry, reporter, target)) return false;
 
-        reporter.sendMessage(Component.text("Creating report…", NamedTextColor.YELLOW));
+        reporter.sendMessage(plugin.messages().chat(Component.text("Creating report…", NamedTextColor.YELLOW)));
         return true;
     }
 
@@ -262,8 +262,8 @@ final class ReportManager implements Listener {
         if (!save()) {
             reports.remove(reportId);
             if (reporter != null) {
-                reporter.sendMessage(Component.text("The report could not be saved permanently. Please notify the staff team.",
-                        NamedTextColor.RED));
+                reporter.sendMessage(plugin.messages().chat(Component.text("The report could not be saved permanently. Please notify the staff team.",
+                        NamedTextColor.RED)));
             }
             return null;
         }
@@ -297,8 +297,8 @@ final class ReportManager implements Listener {
             save();
             notifyStaffIfWanted(entry);
             if (reporter != null) {
-                reporter.sendMessage(Component.text("The report was created, but the replay could not be started.",
-                        NamedTextColor.RED));
+                reporter.sendMessage(plugin.messages().chat(Component.text("The report was created, but the replay could not be started.",
+                        NamedTextColor.RED)));
             }
             plugin.getLogger().warning("Replay recording for report " + reportId + " failed: "
                     + ex.getClass().getSimpleName());
@@ -311,12 +311,12 @@ final class ReportManager implements Listener {
         ReportEntry current = applyResult(reportId, path, error);
         if (current == null) return;
         if (current.status == Status.FAILED) {
-            if (reporter != null && reporter.isOnline()) reporter.sendMessage(Component.text("Report #" + reportId
+            if (reporter != null && reporter.isOnline()) reporter.sendMessage(plugin.messages().chat(Component.text("Report #" + reportId
                     + " was created, but the replay could not be saved. Please notify the staff team.",
-                    NamedTextColor.RED));
+                    NamedTextColor.RED)));
         } else if (reporter != null && reporter.isOnline()) {
-            reporter.sendMessage(Component.text("Report #" + reportId
-                    + " was created. The staff team has been notified.", NamedTextColor.GREEN));
+            reporter.sendMessage(plugin.messages().chat(Component.text("Report #" + reportId
+                    + " was created. The staff team has been notified.", NamedTextColor.GREEN)));
         }
         notifyStaffIfWanted(current);
         save();
@@ -449,7 +449,7 @@ final class ReportManager implements Listener {
         for (Player staff : Bukkit.getOnlinePlayers()) {
             if (staff.hasPermission("thatsaban.reports.notify")
                     || staff.hasPermission("thatsaban.reports")) {
-                staff.sendMessage(message);
+                staff.sendMessage(plugin.messages().chat(message));
             }
         }
         Bukkit.getConsoleSender().sendMessage(message);

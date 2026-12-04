@@ -48,7 +48,7 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("thatsaban.reports") && !sender.hasPermission("thatsaban.admin")) {
-            sender.sendMessage(Component.text("You do not have permission to do that.", NamedTextColor.RED));
+            sender.sendMessage(plugin.messages().chat(Component.text("You do not have permission to do that.", NamedTextColor.RED)));
             return true;
         }
 
@@ -62,7 +62,7 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         }
 
         if (args.length != 2) {
-            sender.sendMessage(Component.text("Usage: /reports [list|view|offend|resolve|dismiss] <ID>", NamedTextColor.YELLOW));
+            sender.sendMessage(plugin.messages().chat(Component.text("Usage: /reports [list|view|offend|resolve|dismiss] <ID>", NamedTextColor.YELLOW)));
             return true;
         }
 
@@ -70,7 +70,7 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
         String id = args[1].toLowerCase(Locale.ROOT);
         ReportManager.ReportEntry entry = reports.find(id);
         if (entry == null) {
-            sender.sendMessage(Component.text("Report #" + id + " was not found.", NamedTextColor.RED));
+            sender.sendMessage(plugin.messages().chat(Component.text("Report #" + id + " was not found.", NamedTextColor.RED)));
             return true;
         }
 
@@ -86,33 +86,33 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
             case "offend" -> offend(sender, entry);
             case "resolve" -> {
                 if (reports.setStatus(id, ReportManager.Status.RESOLVED)) {
-                    sender.sendMessage(Component.text("Report #" + id + " was marked as resolved.", NamedTextColor.GREEN));
+                    sender.sendMessage(plugin.messages().chat(Component.text("Report #" + id + " was marked as resolved.", NamedTextColor.GREEN)));
                 } else {
-                    sender.sendMessage(Component.text("Could not permanently save the report status.", NamedTextColor.RED));
+                    sender.sendMessage(plugin.messages().chat(Component.text("Could not permanently save the report status.", NamedTextColor.RED)));
                 }
             }
             case "dismiss" -> {
                 if (reports.setStatus(id, ReportManager.Status.DISMISSED)) {
-                    sender.sendMessage(Component.text("Report #" + id + " was dismissed.", NamedTextColor.GRAY));
+                    sender.sendMessage(plugin.messages().chat(Component.text("Report #" + id + " was dismissed.", NamedTextColor.GRAY)));
                 } else {
-                    sender.sendMessage(Component.text("Could not permanently save the report status.", NamedTextColor.RED));
+                    sender.sendMessage(plugin.messages().chat(Component.text("Could not permanently save the report status.", NamedTextColor.RED)));
                 }
             }
-            default -> sender.sendMessage(Component.text("Unknown action. Use /reports.", NamedTextColor.RED));
+            default -> sender.sendMessage(plugin.messages().chat(Component.text("Unknown action. Use /reports.", NamedTextColor.RED)));
         }
         return true;
     }
 
     private void offend(CommandSender sender, ReportManager.ReportEntry entry) {
         if (entry.status() != ReportManager.Status.OPEN || entry.replayPath() == null) {
-            sender.sendMessage(Component.text("No reviewable replay is available for this report.", NamedTextColor.RED));
+            sender.sendMessage(plugin.messages().chat(Component.text("No reviewable replay is available for this report.", NamedTextColor.RED)));
             return;
         }
         if (!sender.hasPermission("thatsaban.offend")) {
-            sender.sendMessage(Component.text("You also need thatsaban.offend permission to do that.", NamedTextColor.RED));
+            sender.sendMessage(plugin.messages().chat(Component.text("You also need thatsaban.offend permission to do that.", NamedTextColor.RED)));
             return;
         }
-        sender.sendMessage(Component.text("Running /offend for " + entry.targetName() + " …", NamedTextColor.YELLOW));
+        sender.sendMessage(plugin.messages().chat(Component.text("Running /offend for " + entry.targetName() + " …", NamedTextColor.YELLOW)));
         plugin.getServer().dispatchCommand(sender, "offend " + entry.targetId());
     }
 
@@ -122,15 +122,15 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
                         || entry.status() == ReportManager.Status.CAPTURING
                         || entry.status() == ReportManager.Status.FAILED)
                 .limit(25).toList();
-        sender.sendMessage(Component.text("Open reports (" + entries.size() + "):", NamedTextColor.GOLD));
+        sender.sendMessage(plugin.messages().chat(Component.text("Open reports (" + entries.size() + "):", NamedTextColor.GOLD)));
         if (entries.isEmpty()) {
-            sender.sendMessage(Component.text("No open reports.", NamedTextColor.GRAY));
+            sender.sendMessage(plugin.messages().chat(Component.text("No open reports.", NamedTextColor.GRAY)));
             return;
         }
         for (ReportManager.ReportEntry entry : entries) {
-            sender.sendMessage(Component.text("#" + entry.id() + " ", NamedTextColor.AQUA)
+            sender.sendMessage(plugin.messages().chat(Component.text("#" + entry.id() + " ", NamedTextColor.AQUA)
                     .append(Component.text(entry.targetName() + " — " + entry.status().name(), NamedTextColor.WHITE))
-                    .append(Component.text("  /reports view " + entry.id(), NamedTextColor.GRAY)));
+                    .append(Component.text("  /reports view " + entry.id(), NamedTextColor.GRAY))));
         }
     }
 
@@ -250,25 +250,25 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
     }
 
     private void sendDetails(CommandSender sender, ReportManager.ReportEntry entry) {
-        sender.sendMessage(Component.text("Report #" + entry.id(), NamedTextColor.GOLD));
-        sender.sendMessage(Component.text("Player: " + entry.targetName() + " (" + entry.targetId() + ")", NamedTextColor.WHITE));
-        sender.sendMessage(Component.text("Reported by: " + entry.reporterName(), NamedTextColor.WHITE));
-        sender.sendMessage(Component.text("Time: " + DATE_FORMAT.format(Instant.ofEpochMilli(entry.createdAt())), NamedTextColor.GRAY));
-        sender.sendMessage(Component.text("Status: " + entry.status().name(), NamedTextColor.YELLOW));
-        sender.sendMessage(Component.text("Reason: " + entry.reason(), NamedTextColor.WHITE));
+        sender.sendMessage(plugin.messages().chat(Component.text("Report #" + entry.id(), NamedTextColor.GOLD)));
+        sender.sendMessage(plugin.messages().chat(Component.text("Player: " + entry.targetName() + " (" + entry.targetId() + ")", NamedTextColor.WHITE)));
+        sender.sendMessage(plugin.messages().chat(Component.text("Reported by: " + entry.reporterName(), NamedTextColor.WHITE)));
+        sender.sendMessage(plugin.messages().chat(Component.text("Time: " + DATE_FORMAT.format(Instant.ofEpochMilli(entry.createdAt())), NamedTextColor.GRAY)));
+        sender.sendMessage(plugin.messages().chat(Component.text("Status: " + entry.status().name(), NamedTextColor.YELLOW)));
+        sender.sendMessage(plugin.messages().chat(Component.text("Reason: " + entry.reason(), NamedTextColor.WHITE)));
         sendReplayPath(sender, entry);
-        sender.sendMessage(Component.text("Actions: /reports offend " + entry.id()
-                + " | /reports resolve " + entry.id() + " | /reports dismiss " + entry.id(), NamedTextColor.GRAY));
+        sender.sendMessage(plugin.messages().chat(Component.text("Actions: /reports offend " + entry.id()
+                + " | /reports resolve " + entry.id() + " | /reports dismiss " + entry.id(), NamedTextColor.GRAY)));
     }
 
     private void sendReplayPath(CommandSender sender, ReportManager.ReportEntry entry) {
         if (entry.replayPath() == null) {
-            sender.sendMessage(Component.text("Replay: not available yet.", NamedTextColor.RED));
+            sender.sendMessage(plugin.messages().chat(Component.text("Replay: not available yet.", NamedTextColor.RED)));
             return;
         }
-        sender.sendMessage(Component.text("Replay path (click to copy): ", NamedTextColor.GRAY)
+        sender.sendMessage(plugin.messages().chat(Component.text("Replay path (click to copy): ", NamedTextColor.GRAY)
                 .append(Component.text(entry.replayPath(), NamedTextColor.AQUA)
-                        .clickEvent(ClickEvent.copyToClipboard(entry.replayPath()))));
+                        .clickEvent(ClickEvent.copyToClipboard(entry.replayPath())))));
     }
 
     @EventHandler
@@ -324,24 +324,24 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
             return;
         }
         if (entry == null) {
-            player.sendMessage(Component.text("This report no longer exists.", NamedTextColor.RED));
+            player.sendMessage(plugin.messages().chat(Component.text("This report no longer exists.", NamedTextColor.RED)));
             player.closeInventory();
             return;
         }
         switch (slot) {
             case 22 -> {
                 if (entry.status() != ReportManager.Status.OPEN || entry.replayPath() == null) {
-                    player.sendMessage(Component.text("No completed replay is available for this report.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("No completed replay is available for this report.", NamedTextColor.RED)));
                     return;
                 }
                 if (!player.hasPermission("thatsaban.replay.view")
                         && !player.hasPermission("thatsaban.reports")
                         && !player.hasPermission("thatsaban.admin")) {
-                    player.sendMessage(Component.text("You do not have permission to view report replays.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("You do not have permission to view report replays.", NamedTextColor.RED)));
                     return;
                 }
                 if (!plugin.requestReportReplay(player, entry.id())) {
-                    player.sendMessage(Component.text("The replay transfer bridge is unavailable.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("The replay transfer bridge is unavailable.", NamedTextColor.RED)));
                 }
             }
             case 24 -> sendReplayPath(player, entry);
@@ -352,17 +352,17 @@ final class ReportsCommand implements CommandExecutor, TabCompleter, Listener {
             }
             case 31 -> {
                 if (reports.setStatus(entry.id(), ReportManager.Status.RESOLVED)) {
-                    player.sendMessage(Component.text("Report #" + entry.id() + " was marked as resolved.", NamedTextColor.GREEN));
+                    player.sendMessage(plugin.messages().chat(Component.text("Report #" + entry.id() + " was marked as resolved.", NamedTextColor.GREEN)));
                 } else {
-                    player.sendMessage(Component.text("Could not permanently save the report status.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("Could not permanently save the report status.", NamedTextColor.RED)));
                 }
                 openDetails(player, entry);
             }
             case 33 -> {
                 if (reports.setStatus(entry.id(), ReportManager.Status.DISMISSED)) {
-                    player.sendMessage(Component.text("Report #" + entry.id() + " was dismissed.", NamedTextColor.GRAY));
+                    player.sendMessage(plugin.messages().chat(Component.text("Report #" + entry.id() + " was dismissed.", NamedTextColor.GRAY)));
                 } else {
-                    player.sendMessage(Component.text("Could not permanently save the report status.", NamedTextColor.RED));
+                    player.sendMessage(plugin.messages().chat(Component.text("Could not permanently save the report status.", NamedTextColor.RED)));
                 }
                 openDetails(player, entry);
             }

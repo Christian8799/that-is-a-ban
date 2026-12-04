@@ -1,5 +1,5 @@
 # that-s-a-ban configuration
-config-version: 9
+config-version: 12
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -89,7 +89,7 @@ language: en
 
 messages:
   en:
-    prefix: "<gray>[<red>that-s-a-ban</red>]</gray> "
+    prefix: "<red>that's a ban</red> <dark_gray>»</dark_gray> "
     usage: "<red>Usage: /offend <player>"
     player-not-found: "<red>Player <white><player></white> is not known to this server."
     bedrock-immune: "<yellow><player></yellow> is a Bedrock player and is immune to /offend."
@@ -123,7 +123,7 @@ messages:
     reload-missing-entry: "<red>- <dependency>"
     reload-restart-note: "<gray>Configuration values are hot-reloaded. Changes to plugin integrations, the HMAC key path, or startup-only features require a full server restart."
   de:
-    prefix: "<gray>[<red>that-s-a-ban</red>]</gray> "
+    prefix: "<red>that's a ban</red> <dark_gray>»</dark_gray> "
     usage: "<red>Benutzung: /offend Spielername"
     player-not-found: "<red>Spieler <white><player></white> ist dem Server nicht bekannt."
     bedrock-immune: "<yellow><player></yellow> ist ein Bedrock-Spieler und immun gegen /offend."
@@ -145,7 +145,7 @@ messages:
     log-supervanish-missing: "SuperVanish fehlt oder ist nicht aktiviert."
     log-supervanish-enabled: "SuperVanish-Integration aktiv."
     feature-protocollib-missing: "Admin-Spectator deaktiviert: ProtocolLib fehlt oder ist nicht aktiviert."
-    log-protocollib-missing: "ProtocolLib fehlt oder ist deaktiviert."
+    log-protocollib-missing: "ProtocolLib fehlt oder ist nicht aktiviert."
     log-protocollib-enabled: "ProtocolLib-Integration aktiv: Admin-Spectator verfügbar."
     feature-protocollib-incompatible: "Admin-Spectator deaktiviert: ProtocolLib ist inkompatibel oder konnte nicht initialisiert werden."
     log-command-missing: "Befehl fehlt in plugin.yml:"
@@ -154,5 +154,4 @@ messages:
     reload-success: "<green>Die ThatsABan-Konfiguration wurde neu geladen."
     reload-no-missing: "<green>Es fehlen keine optionalen Abhängigkeiten oder konfigurierten Integrations-Plugins."
     reload-missing-header: "<yellow>Fehlende oder deaktivierte Abhängigkeiten:"
-    reload-missing-entry: "<red>- <dependency>"
     reload-restart-note: "<gray>Konfigurationswerte wurden live neu geladen. Änderungen an Plugin-Integrationen, dem HMAC-Schlüsselpfad oder Funktionen mit Startinitialisierung erfordern einen vollständigen Serverneustart."

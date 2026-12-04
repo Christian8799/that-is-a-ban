@@ -72,13 +72,13 @@ final class ReplayTransferBridge implements PluginMessageListener {
         if (!player.hasPermission("thatsaban.replay.view")
                 && !player.hasPermission("thatsaban.reports")
                 && !player.hasPermission("thatsaban.admin")) {
-            player.sendMessage("You do not have permission to view report replays.");
+            player.sendMessage(plugin.messages().chat("You do not have permission to view report replays."));
             return true;
         }
 
         ReportManager.ReportEntry entry = reports.find(reportId);
         if (entry == null || entry.status() != ReportManager.Status.OPEN || entry.replayPath() == null) {
-            player.sendMessage("No completed replay is available for this report.");
+            player.sendMessage(plugin.messages().chat("No completed replay is available for this report."));
             return true;
         }
 
@@ -87,7 +87,7 @@ final class ReplayTransferBridge implements PluginMessageListener {
             out.writeByte(MENU_REQUEST_REPLAY);
             out.writeUTF(reportId);
         }));
-        player.sendMessage("Replay request sent to your That'sABan Replay Viewer.");
+        player.sendMessage(plugin.messages().chat("Replay request sent to your That'sABan Replay Viewer."));
         return true;
     }
 
@@ -194,7 +194,7 @@ final class ReplayTransferBridge implements PluginMessageListener {
     }
 
     private void prepareTranslatedTransfer(Player player, Path source, int targetProtocol) {
-        player.sendMessage("Preparing a version-compatible replay using ViaVersion...");
+        player.sendMessage(plugin.messages().chat("Preparing a version-compatible replay using ViaVersion..."));
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             Path translated = null;
             try {

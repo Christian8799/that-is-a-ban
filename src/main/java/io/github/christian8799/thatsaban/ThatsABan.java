@@ -24,6 +24,7 @@ public final class ThatsABan extends JavaPlugin {
         saveDefaultConfig();
         messages = new Messages(this);
         migrateConfig();
+        getServer().getScheduler().runTaskAsynchronously(this, new AutoUpdater(this)::checkForUpdates);
         store = new LinkStore(this);
         store.load();
         store.startAutosave();
@@ -60,7 +61,7 @@ public final class ThatsABan extends JavaPlugin {
                 new LoginListener(this, luckPerms, bedrock, countryFilter), this);
 
         registerCommand("offend", luckPerms == null
-                ? new FeatureUnavailableCommand(messages.text("feature-luckperms-required"))
+                ? new FeatureUnavailableCommand(this, messages.text("feature-luckperms-required"))
                 : luckPerms.offendCommand());
         org.bukkit.command.CommandExecutor privacyCommand = luckPerms == null
                 ? new PrivacyStoreCommand(this, store)
@@ -183,7 +184,7 @@ public final class ThatsABan extends JavaPlugin {
 
     private void registerSpectatorFeature() {
         if (!getServer().getPluginManager().isPluginEnabled("ProtocolLib")) {
-            registerCommand("adminspec", new FeatureUnavailableCommand(
+            registerCommand("adminspec", new FeatureUnavailableCommand(this,
                     messages.text("feature-protocollib-missing")));
             warnFeatureDisabled("Admin-Spectator (ProtocolLib)", messages.text("log-protocollib-missing"));
             return;
@@ -195,7 +196,7 @@ public final class ThatsABan extends JavaPlugin {
             getLogger().info(messages.text("log-protocollib-enabled"));
         } catch (LinkageError | RuntimeException ex) {
             spectatorFeature = null;
-            registerCommand("adminspec", new FeatureUnavailableCommand(
+            registerCommand("adminspec", new FeatureUnavailableCommand(this,
                     messages.text("feature-protocollib-incompatible")));
             warnFeatureDisabled("Admin-Spectator (ProtocolLib)", ex);
         }
@@ -302,6 +303,21 @@ public final class ThatsABan extends JavaPlugin {
             if (!getConfig().contains("grim.honeypot.rearm-hours")) getConfig().set("grim.honeypot.rearm-hours", 3);
             version = 9;
         }
+        if (version < 10) {
+            String previousPrefix = "<gray>[<red>that-s-a-ban</red>]</gray> ";
+            String updatedPrefix = "<red>that's a ban</red> <dark_gray>»</dark_gray> ";
+            if (previousPrefix.equals(getConfig().getString("messages.en.prefix"))) {
+                getConfig().set("messages.en.prefix", updatedPrefix);
+            }
+            if (previousPrefix.equals(getConfig().getString("messages.de.prefix"))) {
+                getConfig().set("messages.de.prefix", updatedPrefix);
+            }
+            version = 10;
+        }
+        if (version < 12) {
+            getConfig().set("updater", null);
+            version = 12;
+        }
         setEnglishMessageDefaults();
         setGermanMessageDefaults();
         getConfig().set("config-version", version);
@@ -311,7 +327,7 @@ public final class ThatsABan extends JavaPlugin {
 
     private void setEnglishMessageDefaults() {
         java.util.Map<String, String> defaults = java.util.Map.ofEntries(
-                java.util.Map.entry("prefix", "<gray>[<red>that-s-a-ban</red>]</gray> "),
+                java.util.Map.entry("prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> "),
                 java.util.Map.entry("usage", "<red>Usage: /offend <player>"),
                 java.util.Map.entry("player-not-found", "<red>Player <white><player></white> is not known to this server."),
                 java.util.Map.entry("bedrock-immune", "<yellow><player></yellow> is a Bedrock player and is immune to /offend."),

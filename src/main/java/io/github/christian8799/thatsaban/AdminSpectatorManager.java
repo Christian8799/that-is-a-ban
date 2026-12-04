@@ -39,7 +39,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class AdminSpectatorManager implements Listener {
-    private final JavaPlugin plugin;
+    private final ThatsABan plugin;
     private final ProtocolManager protocol;
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final Set<UUID> restoring = ConcurrentHashMap.newKeySet();
@@ -85,7 +85,7 @@ final class AdminSpectatorManager implements Listener {
         int offsetZ() { return offsetZ; }
     }
 
-    AdminSpectatorManager(JavaPlugin plugin, VanishIntegration vanish) {
+    AdminSpectatorManager(ThatsABan plugin, VanishIntegration vanish) {
         this.plugin = plugin;
         this.vanish = vanish;
         if (Bukkit.getPluginManager().getPlugin("ProtocolLib") == null) {
@@ -182,7 +182,7 @@ final class AdminSpectatorManager implements Listener {
     boolean observe(Player observer, Player target, boolean vanishMode) {
         if (observer.equals(target)) return false;
         if (vanishMode && !vanishAvailable()) {
-            observer.sendMessage("Vanish mode requires an installed and compatible SuperVanish plugin.");
+            observer.sendMessage(plugin.messages().chat("Vanish mode requires an installed and compatible SuperVanish plugin."));
             return false;
         }
 
@@ -190,8 +190,8 @@ final class AdminSpectatorManager implements Listener {
         Session active = sessions.get(observerId);
         if (active != null) {
             if (active.vanishMode() != vanishMode) {
-                observer.sendMessage("The observation mode cannot be changed during an active session. "
-                        + "End it first with /adminspec off.");
+                observer.sendMessage(plugin.messages().chat("The observation mode cannot be changed during an active session. "
+                        + "End it first with /adminspec off."));
                 return false;
             }
             return retarget(observer, target, active);
@@ -210,8 +210,8 @@ final class AdminSpectatorManager implements Listener {
         int offsetZ = createOffset(targetZ);
         if (Math.abs(targetX - offsetX) > 29_000_000.0
                 || Math.abs(targetZ - offsetZ) > 29_000_000.0) {
-            observer.sendMessage("The target player is too close to the world border. "
-                    + "A safe coordinate offset is not possible there.");
+            observer.sendMessage(plugin.messages().chat("The target player is too close to the world border. "
+                    + "A safe coordinate offset is not possible there."));
             audit("START_OUT_OF_RANGE", observerId, target.getUniqueId());
             return false;
         }
@@ -221,8 +221,8 @@ final class AdminSpectatorManager implements Listener {
                 wasVanished = vanish.isVanished(observer);
             } catch (LinkageError | RuntimeException ex) {
                 markVanishUnavailable(ex);
-                observer.sendMessage("Could not safely read the previous vanish state from SuperVanish. "
-                        + "The observation was not started.");
+                observer.sendMessage(plugin.messages().chat("Could not safely read the previous vanish state from SuperVanish. "
+                        + "The observation was not started."));
                 return false;
             }
         }
@@ -938,7 +938,7 @@ final class AdminSpectatorManager implements Listener {
     public void onGameMode(PlayerGameModeChangeEvent event) {
         if (permanent.contains(event.getPlayer().getUniqueId()) && event.getNewGameMode() != GameMode.SPECTATOR) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("Dein Account ist dauerhaft auf Spectator festgelegt.");
+            event.getPlayer().sendMessage(plugin.messages().chat("Dein Account ist dauerhaft auf Spectator festgelegt."));
         }
     }
 
@@ -1423,7 +1423,7 @@ final class AdminSpectatorManager implements Listener {
                                 Player target = Bukkit.getPlayer(requestedTarget);
                                 if (observer == null || target == null || !isObserving(observer)) return;
                                 if (!switchTarget(observer, target)) {
-                                    observer.sendMessage("Could not switch spectator target.");
+                                    observer.sendMessage(AdminSpectatorManager.this.plugin.messages().chat("Could not switch spectator target."));
                                 }
                             });
                         }

@@ -66,15 +66,15 @@ final class AdminSpectatorBedrockRenderer {
         if (!canUse(player)) return;
         Player target = Bukkit.getPlayer(targetId);
         if (target == null || target.getUniqueId().equals(player.getUniqueId())) {
-            player.sendMessage("That player is no longer available.");
+            player.sendMessage(plugin.messages().chat("That player is no longer available."));
             openPlayers(player, 0);
             return;
         }
         if (manager.switchTarget(player, target)) {
-            player.sendMessage("Now spectating: " + target.getName());
+            player.sendMessage(plugin.messages().chat("Now spectating: " + target.getName()));
             openMain(player);
         } else {
-            player.sendMessage("Could not switch spectator target.");
+            player.sendMessage(plugin.messages().chat("Could not switch spectator target."));
             openPlayers(player, 0);
         }
     }
@@ -83,7 +83,7 @@ final class AdminSpectatorBedrockRenderer {
         if (!canUse(player) || !player.hasPermission("thatsaban.offend")) return;
         Player target = manager.currentTarget(player);
         if (target == null || !target.getUniqueId().equals(targetId)) {
-            player.sendMessage("The observed player changed or went offline. Offend was not executed.");
+            player.sendMessage(plugin.messages().chat("The observed player changed or went offline. Offend was not executed."));
             openMain(player);
             return;
         }
@@ -95,7 +95,7 @@ final class AdminSpectatorBedrockRenderer {
                             if (!canUse(player) || !player.hasPermission("thatsaban.offend")) return;
                             Player current = manager.currentTarget(player);
                             if (current == null || !current.getUniqueId().equals(targetId)) {
-                                player.sendMessage("The observed player changed or went offline. Offend was not executed.");
+                                player.sendMessage(plugin.messages().chat("The observed player changed or went offline. Offend was not executed."));
                                 openMain(player);
                                 return;
                             }
@@ -108,7 +108,7 @@ final class AdminSpectatorBedrockRenderer {
 
     private boolean canUse(Player player) {
         if (!player.hasPermission("thatsaban.spectator") || !manager.isObserving(player)) {
-            player.sendMessage("You must have thatsaban.spectator and an active admin observation.");
+            player.sendMessage(plugin.messages().chat("You must have thatsaban.spectator and an active admin observation."));
             return false;
         }
         return true;

@@ -58,11 +58,39 @@ jobs:
         with:
           gradle-version: 9.9.3
       - name: Build embedded replay engine and all version adapters
-        run: gradle build --no-daemon -Dorg.gradle.java.installations.paths="${{ steps.jdk21.outputs.path }},${{ steps.jdk25.outputs.path }}"
+        run: gradle build --no-daemon -PbuildCommit=${{ github.sha }} -Dorg.gradle.java.installations.paths="${{ steps.jdk21.outputs.path }},${{ steps.jdk25.outputs.path }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ThatsABan-multiversion
           path: build/libs/*.jar
+
+  publish-main-build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, paper-integration-test, paper-26-3-embedded-replay-smoke, optional-dependency-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ThatsABan-multiversion
+          path: build/libs
+      - name: Prepare stable updater asset and SHA-256 checksum
+        run: |
+          cp build/libs/ThatsABan-1.2.0.jar build/libs/ThatsABan.jar
+          sha256sum build/libs/ThatsABan.jar > build/libs/ThatsABan.jar.sha256
+      - name: Publish immutable main-branch build
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: main-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: Main branch build ${{ github.sha }}
+          body: Automatically published after the main-branch build completed successfully. This is a development build, not a versioned stable release.
+          prerelease: true
+          make_latest: false
+          files: |
+            build/libs/ThatsABan.jar
+            build/libs/ThatsABan.jar.sha256
 
   paper-integration-test:
     needs: build

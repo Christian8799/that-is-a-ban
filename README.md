@@ -138,7 +138,10 @@ The active file is `plugins/ThatsABan/config.yml`. Every operator-editable optio
 
 ```yaml
 # That's a Ban configuration (values match the shipped defaults)
-config-version: 9
+config-version: 12
+
+updater:
+  enabled: true # Check GitHub main on startup; stage verified updates for the next restart.
 
 layer2:
   marker-permission: "thatsaban.layer2"
@@ -236,7 +239,7 @@ messages:
 
 | Key | Default | Description and accepted values |
 |---|---|---|
-| `config-version` | `9` | Internal migration version. Do not edit manually. |
+| `config-version` | `12` | Internal migration version. Do not edit manually. |
 | `layer2.marker-permission` | `thatsaban.layer2` | LuckPerms marker node identifying a Layer 2 player. |
 | `layer2.negated-permissions` | `foxav.bypass`, `handshaker.bypass` | List of bypass nodes removed/negated for Layer 2 players. Adapt these to your installed anti-cheat plugins. |
 | `layer2.exempt-permission` | `thatsaban.exempt` | Players with this node are exempt from `/offend` and IP linking. |

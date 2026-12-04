@@ -3,6 +3,7 @@ package io.github.christian8799.thatsaban;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.Locale;
 
@@ -22,11 +23,21 @@ final class Messages {
         return language.equals("de") ? "de" : "en";
     }
 
-    /** Message with prefix (for chat). */
+    /** Message with the shared prefix and semantic styling (for chat). */
     Component get(String key, TagResolver... resolvers) {
+        return chat(MM.deserialize(raw(key), resolvers));
+    }
+
+    /** Adds the configured ThatsABan prefix to a component message. */
+    Component chat(Component message) {
         String prefix = plugin.getConfig().getString("messages." + language() + ".prefix",
-                plugin.getConfig().getString("messages.en.prefix", ""));
-        return MM.deserialize(prefix + raw(key), resolvers);
+                plugin.getConfig().getString("messages.en.prefix", "<red>that's a ban</red> <dark_gray>»</dark_gray> "));
+        return MM.deserialize(prefix).append(message.colorIfAbsent(NamedTextColor.GRAY));
+    }
+
+    /** Adds the shared prefix and a neutral base color to plain chat text. */
+    Component chat(String message) {
+        return chat(Component.text(message, NamedTextColor.GRAY));
     }
 
     /** Message without prefix (e.g. kick reason). */
