@@ -938,7 +938,7 @@ final class AdminSpectatorManager implements Listener {
     public void onGameMode(PlayerGameModeChangeEvent event) {
         if (permanent.contains(event.getPlayer().getUniqueId()) && event.getNewGameMode() != GameMode.SPECTATOR) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("Dein Account ist dauerhaft auf Spectator festgelegt.");
+            event.getPlayer().sendMessage(plugin.messages().chat("Dein Account ist dauerhaft auf Spectator festgelegt."));
         }
     }
 
