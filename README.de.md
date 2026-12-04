@@ -117,7 +117,7 @@ Alle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config
 
 ~~~yaml
 # that-s-a-ban - Konfiguration
-config-version: 10
+config-version: 11
 
 updater:
   enabled: true # Prüft beim Start den main-Branch und legt Updates für den nächsten Neustart ab.
@@ -220,7 +220,7 @@ messages:
 
 | Schlüssel | Standard | Bedeutung und zulässige Werte |
 |---|---:|---|
-| config-version | 10 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
+| config-version | 11 | Interne Versionsnummer für Konfigurationsmigrationen. Nicht manuell ändern. |
 | updater.enabled | true | Prüft beim Serverstart den neuesten erfolgreichen Build von GitHub/main. Verifizierte Updates werden in plugins/update abgelegt und beim nächsten vollständigen Serverneustart installiert. false deaktiviert die Prüfung. |
 | layer2.marker-permission | thatsaban.layer2 | LuckPerms-Marker, der einen Spieler als Layer 2 kennzeichnet. Muss mit der für den Server gewünschten Marker-Node übereinstimmen. |
 | layer2.negated-permissions | foxav.bypass, handshaker.bypass | Liste der Bypass-Permissions, die That'sABan einem Layer-2-Spieler entzieht beziehungsweise negiert. Passe die Nodes an deine Anti-Cheat-Plugins an. |
