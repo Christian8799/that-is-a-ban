@@ -1,10 +1,6 @@
 # that-s-a-ban configuration
 config-version: 11
 
-# Check GitHub's main branch on startup and stage verified updates for the next restart.
-updater:
-  enabled: true
-
 layer2:
   marker-permission: "thatsaban.layer2"
   negated-permissions:
