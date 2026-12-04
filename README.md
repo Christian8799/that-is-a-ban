@@ -138,7 +138,7 @@ The active file is `plugins/ThatsABan/config.yml`. Every operator-editable optio
 
 ```yaml
 # That's a Ban configuration (values match the shipped defaults)
-config-version: 10
+config-version: 11
 
 updater:
   enabled: true # Check GitHub main on startup; stage verified updates for the next restart.
@@ -240,7 +240,7 @@ messages:
 
 | Key | Default | Description and accepted values |
 |---|---|---|
-| `config-version` | `10` | Internal migration version. Do not edit manually. |
+| `config-version` | `11` | Internal migration version. Do not edit manually. |
 | `updater.enabled` | `true` | Checks the latest successful GitHub `main` build on startup. SHA-256-verified updates are staged in `plugins/update` and installed on the next full server restart. Set to `false` to disable. |
 | `layer2.marker-permission` | `thatsaban.layer2` | LuckPerms marker node identifying a Layer 2 player. |
 | `layer2.negated-permissions` | `foxav.bypass`, `handshaker.bypass` | List of bypass nodes removed/negated for Layer 2 players. Adapt these to your installed anti-cheat plugins. |
