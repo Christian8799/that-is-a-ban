@@ -27,8 +27,11 @@ tasks.withType<JavaCompile> {
     options.release.set(21)
 }
 
+val buildCommit = providers.gradleProperty("buildCommit").orElse("development")
+
 tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to project.version) }
+    filesMatching("build-info.properties") { expand("buildCommit" to buildCommit.get()) }
 }
 
 evaluationDependsOn(":flashback-core")
