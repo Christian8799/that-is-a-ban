@@ -1423,7 +1423,7 @@ final class AdminSpectatorManager implements Listener {
                                 Player target = Bukkit.getPlayer(requestedTarget);
                                 if (observer == null || target == null || !isObserving(observer)) return;
                                 if (!switchTarget(observer, target)) {
-                                    observer.sendMessage(plugin.messages().chat("Could not switch spectator target."));
+                                    observer.sendMessage(this.plugin.messages().chat("Could not switch spectator target."));
                                 }
                             });
                         }
