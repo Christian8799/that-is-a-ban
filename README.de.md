@@ -109,7 +109,9 @@ Die aktive Konfigurationsdatei liegt unter:
 plugins/ThatsABan/config.yml
 ~~~
 
-Der Auto-Updater lädt ausschließlich erfolgreich getestete Builds des GitHub-main-Branches. Die JAR wird per SHA-256 geprüft und für den nächsten vollständigen Serverneustart in plugins/update bereitgelegt; ein laufendes Plugin wird nicht zur Laufzeit ersetzt. Mit updater.enabled: false lässt sich die Prüfung deaktivieren.\n\nAlle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config.yml sind in den folgenden Abschnitten aufgeführt. Der vollständige Standardinhalt steht hier ebenfalls als Vorlage.
+Der Auto-Updater lädt ausschließlich erfolgreich getestete Builds des GitHub-main-Branches. Die JAR wird per SHA-256 geprüft und für den nächsten vollständigen Serverneustart in plugins/update bereitgelegt; ein laufendes Plugin wird nicht zur Laufzeit ersetzt. Mit updater.enabled: false lässt sich die Prüfung deaktivieren.
+
+Alle vom Betreiber vorgesehenen Konfigurationsoptionen der ausgelieferten config.yml sind in den folgenden Abschnitten aufgeführt. Der vollständige Standardinhalt steht hier ebenfalls als Vorlage.
 
 ### Vollständige Standardkonfiguration
 
