@@ -1,5 +1,5 @@
 # that-s-a-ban configuration
-config-version: 11
+config-version: 12
 
 layer2:
   marker-permission: "thatsaban.layer2"
