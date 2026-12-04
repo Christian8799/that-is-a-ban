@@ -314,6 +314,10 @@ public final class ThatsABan extends JavaPlugin {
             }
             version = 10;
         }
+        if (version < 12) {
+            getConfig().set("updater", null);
+            version = 12;
+        }
         setEnglishMessageDefaults();
         setGermanMessageDefaults();
         getConfig().set("config-version", version);
