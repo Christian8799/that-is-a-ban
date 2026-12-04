@@ -91,7 +91,6 @@ jobs:
           files: |
             build/libs/ThatsABan.jar
             build/libs/ThatsABan.jar.sha256
-            build/libs/ThatsABan.jar.sha256
 
   paper-integration-test:
     needs: build
