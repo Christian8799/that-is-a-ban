@@ -1370,57 +1370,57 @@ final class AdminSpectatorManager implements Listener {
                         event.setCancelled(true);
                         return;
                     } else if (type == PacketType.Play.Server.MAP_CHUNK) {
-                        translateChunkCoordinates(event, session.offsetX(), session.offsetZ());
-                        translateChunkBlockEntityNbt(event, session.offsetX(), session.offsetZ());
+                        translateChunkCoordinates(event, offset.x(), offset.z());
+                        translateChunkBlockEntityNbt(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.UNLOAD_CHUNK
                             || type == PacketType.Play.Server.LIGHT_UPDATE
                             || type == PacketType.Play.Server.VIEW_CENTRE) {
-                        translateChunkCoordinates(event, session.offsetX(), session.offsetZ());
+                        translateChunkCoordinates(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
                         var section = event.getPacket().getSectionPositions().read(0);
                         event.getPacket().getSectionPositions().write(0,
                                 new com.comphenix.protocol.wrappers.BlockPosition(
-                                        section.getX() - session.offsetX() / 16,
+                                        section.getX() - offset.x() / 16,
                                         section.getY(),
-                                        section.getZ() - session.offsetZ() / 16));
+                                        section.getZ() - offset.z() / 16));
                     } else if (type == PacketType.Play.Server.TILE_ENTITY_DATA) {
-                        translateBlockPosition(event, -session.offsetX(), -session.offsetZ());
-                        translateBlockEntityPacketNbt(event, session.offsetX(), session.offsetZ());
+                        translateBlockPosition(event, -offset.x(), -offset.z());
+                        translateBlockEntityPacketNbt(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.BLOCK_CHANGE
                             || type == PacketType.Play.Server.BLOCK_ACTION
                             || type == PacketType.Play.Server.BLOCK_BREAK_ANIMATION
                             || type == PacketType.Play.Server.OPEN_SIGN_EDITOR) {
-                        translateBlockPosition(event, -session.offsetX(), -session.offsetZ());
+                        translateBlockPosition(event, -offset.x(), -offset.z());
                     } else if (type == PacketType.Play.Server.SPAWN_ENTITY) {
                         // In 1.21.11 X/Y/Z are three doubles; getVectors() is entity velocity.
-                        translateDoubleCoordinates(event, session.offsetX(), session.offsetZ(), 0, 2);
+                        translateDoubleCoordinates(event, offset.x(), offset.z(), 0, 2);
                     } else if (type == PacketType.Play.Server.ENTITY_TELEPORT
                             || type == PacketType.Play.Server.POSITION) {
                         // Both packet types carry PositionMoveRotation plus relative flags.
-                        translateRelativePosition(event, session.offsetX(), session.offsetZ());
+                        translateRelativePosition(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.ENTITY_POSITION_SYNC) {
-                        translateEntityPosition(event, session.offsetX(), session.offsetZ());
+                        translateEntityPosition(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.ENTITY_METADATA) {
-                        translateEntityMetadata(event, session.offsetX(), session.offsetZ());
+                        translateEntityMetadata(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.RESPAWN) {
                         sanitizeRespawn(event);
                     } else if (type == PacketType.Play.Server.VEHICLE_MOVE) {
-                        translateVehicleMove(event, session.offsetX(), session.offsetZ());
+                        translateVehicleMove(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.WORLD_EVENT) {
-                        translateBlockPosition(event, -session.offsetX(), -session.offsetZ());
+                        translateBlockPosition(event, -offset.x(), -offset.z());
                     } else if (type == PacketType.Play.Server.NAMED_SOUND_EFFECT) {
                         // Sound packet coordinates use fixed-point block coordinates multiplied by eight.
                         var ints = event.getPacket().getIntegers();
                         if (ints.size() < 3) {
                             throw new IllegalStateException("Sound packet does not contain the expected fixed-point coordinates.");
                         }
-                        ints.write(0, ints.read(0) - session.offsetX() * 8);
-                        ints.write(2, ints.read(2) - session.offsetZ() * 8);
+                        ints.write(0, ints.read(0) - offset.x() * 8);
+                        ints.write(2, ints.read(2) - offset.z() * 8);
                     } else if (type == PacketType.Play.Server.SET_BORDER_CENTER) {
-                        translateDoubleCoordinates(event, session.offsetX(), session.offsetZ(), 0, 1);
+                        translateDoubleCoordinates(event, offset.x(), offset.z(), 0, 1);
                     } else if (type == PacketType.Play.Server.INITIALIZE_BORDER) {
                         // The initial world-border packet begins with its X/Z center coordinates.
-                        translateDoubleCoordinates(event, session.offsetX(), session.offsetZ(), 0, 1);
+                        translateDoubleCoordinates(event, offset.x(), offset.z(), 0, 1);
                     }
                     } catch (LinkageError | Exception ex) {
                         plugin.getLogger().warning("Could not transform outgoing admin spectator packet: " + ex.getMessage());
@@ -1479,12 +1479,12 @@ final class AdminSpectatorManager implements Listener {
                     }
                     PacketType type = event.getPacketType();
                     if (type == PacketType.Play.Client.USE_ITEM_ON) {
-                        translateUseItemOn(event, session.offsetX(), session.offsetZ());
+                        translateUseItemOn(event, offset.x(), offset.z());
                         return;
                     }
                     if (type == PacketType.Play.Client.VEHICLE_MOVE) {
                         // translateVehicleMove subtracts its arguments; negate to restore real server coordinates.
-                        translateVehicleMove(event, -session.offsetX(), -session.offsetZ());
+                        translateVehicleMove(event, -offset.x(), -offset.z());
                         return;
                     }
                     var modifier = event.getPacket().getBlockPositionModifier();
@@ -1498,7 +1498,7 @@ final class AdminSpectatorManager implements Listener {
                     if (modifier.size() > 0) {
                         var pos = modifier.read(0);
                         modifier.write(0, new com.comphenix.protocol.wrappers.BlockPosition(
-                                pos.getX() + session.offsetX(), pos.getY(), pos.getZ() + session.offsetZ()));
+                                pos.getX() + offset.x(), pos.getY(), pos.getZ() + offset.z()));
                     }
                     // The client sends its shifted player coordinates back to the server.
                     if (event.getPacketType() == PacketType.Play.Client.POSITION
@@ -1507,9 +1507,9 @@ final class AdminSpectatorManager implements Listener {
                         if (doubles.size() < 3) {
                             throw new IllegalStateException("Movement packet does not contain all player coordinates.");
                         }
-                        double worldX = doubles.read(0) + session.offsetX();
+                        double worldX = doubles.read(0) + offset.x();
                         double worldY = doubles.read(1);
-                        double worldZ = doubles.read(2) + session.offsetZ();
+                        double worldZ = doubles.read(2) + offset.z();
                         if (session != null) {
                             Player target = Bukkit.getPlayer(session.target());
                             if (target == null || !target.getWorld().equals(event.getPlayer().getWorld())
