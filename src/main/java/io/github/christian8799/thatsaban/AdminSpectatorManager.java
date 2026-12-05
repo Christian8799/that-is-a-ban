@@ -1472,7 +1472,7 @@ final class AdminSpectatorManager implements Listener {
                 if (incomingType == PacketType.Play.Client.SPECTATE) {
                     Player packetObserver = event.getPlayer();
                     boolean adminObservationAllowed = session != null
-                            || permanent.contains(playerId)
+                            || permanentOffsets.containsKey(playerId)
                             || packetObserver.hasPermission("thatsaban.spectator");
                     // Preserve vanilla spectator selection for players without admin-spectator access.
                     if (!adminObservationAllowed) return;
