@@ -24,6 +24,7 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.World;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
@@ -42,6 +43,8 @@ final class AdminSpectatorManager implements Listener {
     private final ThatsABan plugin;
     private final ProtocolManager protocol;
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+    // Permanent spectators keep a coordinate offset even when they are not observing a target.
+    private final Map<UUID, Offset> permanentOffsets = new ConcurrentHashMap<>();
     private final Set<UUID> restoring = ConcurrentHashMap.newKeySet();
     private final Set<UUID> permanent = new HashSet<>();
     private final Map<UUID, PermanentSnapshot> permanentSnapshots = new java.util.HashMap<>();
@@ -53,6 +56,7 @@ final class AdminSpectatorManager implements Listener {
     private boolean permanentDataSavePending;
     private boolean packetListenerRegistered;
 
+    private record Offset(int x, int z) {}
     private record PermanentSnapshot(GameMode gameMode, boolean allowFlight, boolean flying,
                                      boolean vanishStateKnown, boolean wasVanished) {}
     private record Snapshot(Location location, GameMode gameMode, boolean allowFlight,
@@ -61,17 +65,15 @@ final class AdminSpectatorManager implements Listener {
     private static final class Session {
         private volatile UUID target;
         private final Snapshot snapshot;
-        private final int offsetX;
-        private final int offsetZ;
+        private volatile Offset offset;
         private final boolean vanishMode;
         private final boolean wasVanished;
 
-        private Session(UUID target, Snapshot snapshot, int offsetX, int offsetZ,
+        private Session(UUID target, Snapshot snapshot, Offset offset,
                         boolean vanishMode, boolean wasVanished) {
             this.target = target;
             this.snapshot = snapshot;
-            this.offsetX = offsetX;
-            this.offsetZ = offsetZ;
+            this.offset = offset;
             this.vanishMode = vanishMode;
             this.wasVanished = wasVanished;
         }
@@ -81,8 +83,8 @@ final class AdminSpectatorManager implements Listener {
         Snapshot snapshot() { return snapshot; }
         boolean vanishMode() { return vanishMode; }
         boolean wasVanished() { return wasVanished; }
-        int offsetX() { return offsetX; }
-        int offsetZ() { return offsetZ; }
+        Offset offset() { return offset; }
+        void setOffset(Offset offset) { this.offset = offset; }
     }
 
     AdminSpectatorManager(ThatsABan plugin, VanishIntegration vanish) {
@@ -176,7 +178,8 @@ final class AdminSpectatorManager implements Listener {
     boolean switchTarget(Player observer, Player target) {
         if (observer.equals(target)) return false;
         Session session = sessions.get(observer.getUniqueId());
-        return session != null && retarget(observer, target, session);
+        if (session != null) return retarget(observer, target, session);
+        return permanent.contains(observer.getUniqueId()) && observe(observer, target, false);
     }
 
     boolean observe(Player observer, Player target, boolean vanishMode) {
@@ -206,10 +209,9 @@ final class AdminSpectatorManager implements Listener {
         // Chunk-aligned offsets preserve local block coordinates while changing absolute client coordinates.
         double targetX = target.getLocation().getX();
         double targetZ = target.getLocation().getZ();
-        int offsetX = createOffset(targetX);
-        int offsetZ = createOffset(targetZ);
-        if (Math.abs(targetX - offsetX) > 29_000_000.0
-                || Math.abs(targetZ - offsetZ) > 29_000_000.0) {
+        Offset offset = createOffset(target.getLocation());
+        if (Math.abs(targetX - offset.x()) > 29_000_000.0
+                || Math.abs(targetZ - offset.z()) > 29_000_000.0) {
             observer.sendMessage(plugin.messages().chat("The target player is too close to the world border. "
                     + "A safe coordinate offset is not possible there."));
             audit("START_OUT_OF_RANGE", observerId, target.getUniqueId());
@@ -230,7 +232,7 @@ final class AdminSpectatorManager implements Listener {
         // This also allows recovery after a process crash or plugin/server restart.
         try {
             savePendingRestore(observerId, snapshot, vanishMode, wasVanished);
-            Session session = new Session(target.getUniqueId(), snapshot, offsetX, offsetZ,
+            Session session = new Session(target.getUniqueId(), snapshot, offset,
                     vanishMode, wasVanished);
             sessions.put(observerId, session);
             // Apply SuperVanish before changing mode or moving so no initial
@@ -268,10 +270,11 @@ final class AdminSpectatorManager implements Listener {
         synchronized (session) {
             if (sessions.get(observerId) != session) return false;
 
-            // Keep one coordinate space for the entire observation. Changing offsets
-            // mid-session races in-flight movement packets and can desynchronize client/server.
-            double clientX = target.getLocation().getX() - session.offsetX();
-            double clientZ = target.getLocation().getZ() - session.offsetZ();
+            // Generate a fresh random coordinate space for every target teleport.
+            Offset previousOffset = session.offset();
+            Offset nextOffset = createOffset(target.getLocation());
+            double clientX = target.getLocation().getX() - nextOffset.x();
+            double clientZ = target.getLocation().getZ() - nextOffset.z();
             if (Math.abs(clientX) > 29_000_000.0 || Math.abs(clientZ) > 29_000_000.0) {
                 audit("RETARGET_OUT_OF_RANGE", observerId, target.getUniqueId());
                 return false;
@@ -280,7 +283,9 @@ final class AdminSpectatorManager implements Listener {
             boolean teleportAttempted = false;
             try {
                 teleportAttempted = true;
+                session.setOffset(nextOffset);
                 if (!observer.teleport(target.getLocation())) {
+                    session.setOffset(previousOffset);
                     Player previousTarget = Bukkit.getPlayer(session.target());
                     if (previousTarget != null) {
                         observer.teleport(previousTarget.getLocation());
@@ -297,9 +302,11 @@ final class AdminSpectatorManager implements Listener {
                 audit("RETARGET", observerId, target.getUniqueId());
                 return true;
             } catch (LinkageError | RuntimeException ex) {
-                // A teleport may have emitted a packet before throwing. Keep the same
-                // offset, and conservatively track the requested target for later cleanup.
-                if (teleportAttempted) session.setTarget(target.getUniqueId());
+                // The new offset is retained if the teleport may already have reached the client.
+                if (teleportAttempted) {
+                    session.setOffset(nextOffset);
+                    session.setTarget(target.getUniqueId());
+                }
                 plugin.getLogger().severe("Admin spectator target switch failed for "
                         + observerId + ": " + ex.getMessage());
                 keepObserverHidden(observer);
@@ -393,6 +400,7 @@ final class AdminSpectatorManager implements Listener {
         Player player = Bukkit.getPlayer(uuid);
         boolean sessionOwnsState = sessions.containsKey(uuid) || hasPendingRestore(uuid);
         permanent.remove(uuid);
+        permanentOffsets.remove(uuid);
         if ((player == null || sessionOwnsState) && previousSnapshot != null) {
             pendingPermanentSnapshots.put(uuid, previousSnapshot);
         }
@@ -404,6 +412,7 @@ final class AdminSpectatorManager implements Listener {
         }
         if (player != null) {
             restorePermanentSnapshot(player, previousSnapshot, sessionOwnsState);
+            if (!sessionOwnsState) player.teleport(player.getLocation().clone());
         } else if (previousSnapshot == null) {
             plugin.getLogger().warning("Removed permanent spectator entry for offline player, but no original state is stored: "
                     + uuid + ". A previously stored spectator game mode therefore cannot be reset automatically.");
@@ -640,6 +649,10 @@ final class AdminSpectatorManager implements Listener {
         return random.nextBoolean() ? magnitude : -magnitude;
     }
 
+    private Offset createOffset(Location location) {
+        return new Offset(createOffset(location.getX()), createOffset(location.getZ()));
+    }
+
     private String pendingRestorePath(UUID uuid) {
         return "admin-spectator.pending-restores." + uuid;
     }
@@ -822,8 +835,22 @@ final class AdminSpectatorManager implements Listener {
     }
 
     private void enforcePermanent(Player player) {
-        if (!permanent.contains(player.getUniqueId())) return;
+        UUID playerId = player.getUniqueId();
+        if (!permanent.contains(playerId)) return;
         ensurePermanentSnapshot(player);
+        Offset newOffset = createOffset(player.getLocation());
+        Offset previousOffset = permanentOffsets.putIfAbsent(playerId, newOffset);
+        if (previousOffset == null && !sessions.containsKey(playerId)) {
+            // Force a fresh position/chunk synchronization after the offset becomes active.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online != null && permanent.contains(playerId) && !sessions.containsKey(playerId)) {
+                    if (!online.teleport(online.getLocation().clone())) {
+                        plugin.getLogger().warning("Could not initialize permanent spectator coordinate offset for " + playerId);
+                    }
+                }
+            });
+        }
         if (player.getGameMode() != GameMode.SPECTATOR) player.setGameMode(GameMode.SPECTATOR);
         if (!player.getAllowFlight()) player.setAllowFlight(true);
         if (!player.isFlying()) player.setFlying(true);
@@ -934,6 +961,38 @@ final class AdminSpectatorManager implements Listener {
         }
     }
 
+    /**
+     * Every teleport creates a fresh client coordinate space. MONITOR runs after
+     * other teleport handlers have finalized the destination and before the
+     * corresponding position/chunk packets are sent.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        Location destination = event.getTo();
+        if (destination == null) return;
+
+        Session session = sessions.get(playerId);
+        Offset previous = session != null ? session.offset() : permanentOffsets.get(playerId);
+        if (previous == null) return;
+
+        Offset next = createOffset(destination);
+        while (next.equals(previous)) next = createOffset(destination);
+
+        if (session != null) {
+            synchronized (session) {
+                if (sessions.get(playerId) == session) {
+                    session.setOffset(next);
+                    if (permanentOffsets.containsKey(playerId)) {
+                        permanentOffsets.put(playerId, next);
+                    }
+                }
+            }
+        } else if (permanentOffsets.get(playerId) == previous) {
+            permanentOffsets.put(playerId, next);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onGameMode(PlayerGameModeChangeEvent event) {
         if (permanent.contains(event.getPlayer().getUniqueId()) && event.getNewGameMode() != GameMode.SPECTATOR) {
@@ -945,6 +1004,8 @@ final class AdminSpectatorManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player quitter = event.getPlayer();
+        // A reconnect starts with a fresh client coordinate space and therefore needs a new offset.
+        permanentOffsets.remove(quitter.getUniqueId());
 
         // A quitting observer cannot be reliably teleported back: Bukkit may reject
         // teleports once the disconnect sequence has started. Do not leave a stale
@@ -1304,10 +1365,18 @@ final class AdminSpectatorManager implements Listener {
                 ) {
             @Override
             public void onPacketSending(PacketEvent event) {
-                Session session = sessions.get(event.getPlayer().getUniqueId());
-                if (session == null) return;
-                synchronized (session) {
-                    if (sessions.get(event.getPlayer().getUniqueId()) != session) return;
+                UUID playerId = event.getPlayer().getUniqueId();
+                Session session = sessions.get(playerId);
+                Offset offset = session != null ? session.offset() : permanentOffsets.get(playerId);
+                if (offset == null) return;
+                Object lock = session != null ? session : offset;
+                synchronized (lock) {
+                    if (session != null) {
+                        if (sessions.get(playerId) != session) return;
+                        offset = session.offset();
+                    } else if (sessions.containsKey(playerId) || permanentOffsets.get(playerId) != offset) {
+                        return;
+                    }
                     try {
                     // ProtocolLib may reuse one outgoing packet instance for multiple recipients.
                     // Clone before changing coordinates so the observer's shifted packet cannot
@@ -1336,57 +1405,57 @@ final class AdminSpectatorManager implements Listener {
                         event.setCancelled(true);
                         return;
                     } else if (type == PacketType.Play.Server.MAP_CHUNK) {
-                        translateChunkCoordinates(event, session.offsetX(), session.offsetZ());
-                        translateChunkBlockEntityNbt(event, session.offsetX(), session.offsetZ());
+                        translateChunkCoordinates(event, offset.x(), offset.z());
+                        translateChunkBlockEntityNbt(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.UNLOAD_CHUNK
                             || type == PacketType.Play.Server.LIGHT_UPDATE
                             || type == PacketType.Play.Server.VIEW_CENTRE) {
-                        translateChunkCoordinates(event, session.offsetX(), session.offsetZ());
+                        translateChunkCoordinates(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
                         var section = event.getPacket().getSectionPositions().read(0);
                         event.getPacket().getSectionPositions().write(0,
                                 new com.comphenix.protocol.wrappers.BlockPosition(
-                                        section.getX() - session.offsetX() / 16,
+                                        section.getX() - offset.x() / 16,
                                         section.getY(),
-                                        section.getZ() - session.offsetZ() / 16));
+                                        section.getZ() - offset.z() / 16));
                     } else if (type == PacketType.Play.Server.TILE_ENTITY_DATA) {
-                        translateBlockPosition(event, -session.offsetX(), -session.offsetZ());
-                        translateBlockEntityPacketNbt(event, session.offsetX(), session.offsetZ());
+                        translateBlockPosition(event, -offset.x(), -offset.z());
+                        translateBlockEntityPacketNbt(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.BLOCK_CHANGE
                             || type == PacketType.Play.Server.BLOCK_ACTION
                             || type == PacketType.Play.Server.BLOCK_BREAK_ANIMATION
                             || type == PacketType.Play.Server.OPEN_SIGN_EDITOR) {
-                        translateBlockPosition(event, -session.offsetX(), -session.offsetZ());
+                        translateBlockPosition(event, -offset.x(), -offset.z());
                     } else if (type == PacketType.Play.Server.SPAWN_ENTITY) {
                         // In 1.21.11 X/Y/Z are three doubles; getVectors() is entity velocity.
-                        translateDoubleCoordinates(event, session.offsetX(), session.offsetZ(), 0, 2);
+                        translateDoubleCoordinates(event, offset.x(), offset.z(), 0, 2);
                     } else if (type == PacketType.Play.Server.ENTITY_TELEPORT
                             || type == PacketType.Play.Server.POSITION) {
                         // Both packet types carry PositionMoveRotation plus relative flags.
-                        translateRelativePosition(event, session.offsetX(), session.offsetZ());
+                        translateRelativePosition(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.ENTITY_POSITION_SYNC) {
-                        translateEntityPosition(event, session.offsetX(), session.offsetZ());
+                        translateEntityPosition(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.ENTITY_METADATA) {
-                        translateEntityMetadata(event, session.offsetX(), session.offsetZ());
+                        translateEntityMetadata(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.RESPAWN) {
                         sanitizeRespawn(event);
                     } else if (type == PacketType.Play.Server.VEHICLE_MOVE) {
-                        translateVehicleMove(event, session.offsetX(), session.offsetZ());
+                        translateVehicleMove(event, offset.x(), offset.z());
                     } else if (type == PacketType.Play.Server.WORLD_EVENT) {
-                        translateBlockPosition(event, -session.offsetX(), -session.offsetZ());
+                        translateBlockPosition(event, -offset.x(), -offset.z());
                     } else if (type == PacketType.Play.Server.NAMED_SOUND_EFFECT) {
                         // Sound packet coordinates use fixed-point block coordinates multiplied by eight.
                         var ints = event.getPacket().getIntegers();
                         if (ints.size() < 3) {
                             throw new IllegalStateException("Sound packet does not contain the expected fixed-point coordinates.");
                         }
-                        ints.write(0, ints.read(0) - session.offsetX() * 8);
-                        ints.write(2, ints.read(2) - session.offsetZ() * 8);
+                        ints.write(0, ints.read(0) - offset.x() * 8);
+                        ints.write(2, ints.read(2) - offset.z() * 8);
                     } else if (type == PacketType.Play.Server.SET_BORDER_CENTER) {
-                        translateDoubleCoordinates(event, session.offsetX(), session.offsetZ(), 0, 1);
+                        translateDoubleCoordinates(event, offset.x(), offset.z(), 0, 1);
                     } else if (type == PacketType.Play.Server.INITIALIZE_BORDER) {
                         // The initial world-border packet begins with its X/Z center coordinates.
-                        translateDoubleCoordinates(event, session.offsetX(), session.offsetZ(), 0, 1);
+                        translateDoubleCoordinates(event, offset.x(), offset.z(), 0, 1);
                     }
                     } catch (LinkageError | Exception ex) {
                         plugin.getLogger().warning("Could not transform outgoing admin spectator packet: " + ex.getMessage());
@@ -1399,36 +1468,47 @@ final class AdminSpectatorManager implements Listener {
             public void onPacketReceiving(PacketEvent event) {
                 UUID playerId = event.getPlayer().getUniqueId();
                 Session session = sessions.get(playerId);
-                if (session == null) {
-                    // Ignore stale shifted input while the server is sending the
-                    // unshifted return teleport and restoring the saved state.
+                PacketType incomingType = event.getPacketType();
+                if (incomingType == PacketType.Play.Client.SPECTATE) {
+                    Player packetObserver = event.getPlayer();
+                    boolean adminObservationAllowed = session != null
+                            || permanentOffsets.containsKey(playerId)
+                            || packetObserver.hasPermission("thatsaban.spectator");
+                    // Preserve vanilla spectator selection for players without admin-spectator access.
+                    if (!adminObservationAllowed) return;
+                    event.setCancelled(true);
+                    if (event.getPacket().getUUIDs().size() > 0) {
+                        UUID requestedTarget = event.getPacket().getUUIDs().read(0);
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            Player observer = Bukkit.getPlayer(playerId);
+                            Player target = Bukkit.getPlayer(requestedTarget);
+                            if (observer == null || target == null) return;
+                            boolean success = sessions.containsKey(playerId)
+                                    ? switchTarget(observer, target)
+                                    : observe(observer, target, false);
+                            if (!success) observer.sendMessage(AdminSpectatorManager.this.plugin.messages().chat("Could not start or switch admin observation."));
+                        });
+                    }
+                    return;
+                }
+                Offset offset = session != null ? session.offset() : permanentOffsets.get(playerId);
+                if (offset == null) {
+                    // Ignore stale shifted input while restoring an unshifted position.
                     if (restoring.contains(playerId)) event.setCancelled(true);
                     return;
                 }
-                synchronized (session) {
-                    if (sessions.get(playerId) != session) {
-                        if (restoring.contains(playerId)) event.setCancelled(true);
+                Object lock = session != null ? session : offset;
+                synchronized (lock) {
+                    if (session != null) {
+                        if (sessions.get(playerId) != session) {
+                            if (restoring.contains(playerId)) event.setCancelled(true);
+                            return;
+                        }
+                        offset = session.offset();
+                    } else if (sessions.containsKey(playerId) || permanentOffsets.get(playerId) != offset) {
                         return;
                     }
                     try {
-                    PacketType incomingType = event.getPacketType();
-                    if (incomingType == PacketType.Play.Client.SPECTATE) {
-                        // Handle the vanilla spectator player-selection menu through the
-                        // same validated retarget path as /adminspec tp.
-                        event.setCancelled(true);
-                        if (event.getPacket().getUUIDs().size() > 0) {
-                            UUID requestedTarget = event.getPacket().getUUIDs().read(0);
-                            Bukkit.getScheduler().runTask(plugin, () -> {
-                                Player observer = Bukkit.getPlayer(playerId);
-                                Player target = Bukkit.getPlayer(requestedTarget);
-                                if (observer == null || target == null || !isObserving(observer)) return;
-                                if (!switchTarget(observer, target)) {
-                                    observer.sendMessage(AdminSpectatorManager.this.plugin.messages().chat("Could not switch spectator target."));
-                                }
-                            });
-                        }
-                        return;
-                    }
                     if (incomingType == PacketType.Play.Client.TILE_NBT_QUERY
                             || incomingType == PacketType.Play.Client.ENTITY_NBT_QUERY) {
                         // Prevent a hidden observer from requesting raw block/entity NBT
@@ -1438,12 +1518,12 @@ final class AdminSpectatorManager implements Listener {
                     }
                     PacketType type = event.getPacketType();
                     if (type == PacketType.Play.Client.USE_ITEM_ON) {
-                        translateUseItemOn(event, session.offsetX(), session.offsetZ());
+                        translateUseItemOn(event, offset.x(), offset.z());
                         return;
                     }
                     if (type == PacketType.Play.Client.VEHICLE_MOVE) {
                         // translateVehicleMove subtracts its arguments; negate to restore real server coordinates.
-                        translateVehicleMove(event, -session.offsetX(), -session.offsetZ());
+                        translateVehicleMove(event, -offset.x(), -offset.z());
                         return;
                     }
                     var modifier = event.getPacket().getBlockPositionModifier();
@@ -1457,7 +1537,7 @@ final class AdminSpectatorManager implements Listener {
                     if (modifier.size() > 0) {
                         var pos = modifier.read(0);
                         modifier.write(0, new com.comphenix.protocol.wrappers.BlockPosition(
-                                pos.getX() + session.offsetX(), pos.getY(), pos.getZ() + session.offsetZ()));
+                                pos.getX() + offset.x(), pos.getY(), pos.getZ() + offset.z()));
                     }
                     // The client sends its shifted player coordinates back to the server.
                     if (event.getPacketType() == PacketType.Play.Client.POSITION
@@ -1466,15 +1546,17 @@ final class AdminSpectatorManager implements Listener {
                         if (doubles.size() < 3) {
                             throw new IllegalStateException("Movement packet does not contain all player coordinates.");
                         }
-                        double worldX = doubles.read(0) + session.offsetX();
+                        double worldX = doubles.read(0) + offset.x();
                         double worldY = doubles.read(1);
-                        double worldZ = doubles.read(2) + session.offsetZ();
-                        Player target = Bukkit.getPlayer(session.target());
-                        if (target == null || !target.getWorld().equals(event.getPlayer().getWorld())
-                                || target.getLocation().distanceSquared(new Location(
-                                        target.getWorld(), worldX, worldY, worldZ)) > 2500.0) {
-                            event.setCancelled(true);
-                            return;
+                        double worldZ = doubles.read(2) + offset.z();
+                        if (session != null) {
+                            Player target = Bukkit.getPlayer(session.target());
+                            if (target == null || !target.getWorld().equals(event.getPlayer().getWorld())
+                                    || target.getLocation().distanceSquared(new Location(
+                                            target.getWorld(), worldX, worldY, worldZ)) > 2500.0) {
+                                event.setCancelled(true);
+                                return;
+                            }
                         }
                         doubles.write(0, worldX);
                         doubles.write(2, worldZ);
