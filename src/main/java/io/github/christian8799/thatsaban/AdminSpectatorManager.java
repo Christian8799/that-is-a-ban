@@ -24,6 +24,7 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.World;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
@@ -960,6 +961,38 @@ final class AdminSpectatorManager implements Listener {
         }
     }
 
+    /**
+     * Every teleport creates a fresh client coordinate space. MONITOR runs after
+     * other teleport handlers have finalized the destination and before the
+     * corresponding position/chunk packets are sent.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        Location destination = event.getTo();
+        if (destination == null) return;
+
+        Session session = sessions.get(playerId);
+        Offset previous = session != null ? session.offset() : permanentOffsets.get(playerId);
+        if (previous == null) return;
+
+        Offset next = createOffset(destination);
+        while (next.equals(previous)) next = createOffset(destination);
+
+        if (session != null) {
+            synchronized (session) {
+                if (sessions.get(playerId) == session) {
+                    session.setOffset(next);
+                    if (permanentOffsets.containsKey(playerId)) {
+                        permanentOffsets.put(playerId, next);
+                    }
+                }
+            }
+        } else if (permanentOffsets.get(playerId) == previous) {
+            permanentOffsets.put(playerId, next);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onGameMode(PlayerGameModeChangeEvent event) {
         if (permanent.contains(event.getPlayer().getUniqueId()) && event.getNewGameMode() != GameMode.SPECTATOR) {
@@ -1437,15 +1470,19 @@ final class AdminSpectatorManager implements Listener {
                 Session session = sessions.get(playerId);
                 PacketType incomingType = event.getPacketType();
                 if (incomingType == PacketType.Play.Client.SPECTATE) {
-                    // Treat vanilla spectator hotbar/player selection exactly like /adminspec observe.
+                    Player packetObserver = event.getPlayer();
+                    boolean adminObservationAllowed = session != null
+                            || permanent.contains(playerId)
+                            || packetObserver.hasPermission("thatsaban.spectator");
+                    // Preserve vanilla spectator selection for players without admin-spectator access.
+                    if (!adminObservationAllowed) return;
                     event.setCancelled(true);
                     if (event.getPacket().getUUIDs().size() > 0) {
                         UUID requestedTarget = event.getPacket().getUUIDs().read(0);
                         Bukkit.getScheduler().runTask(plugin, () -> {
                             Player observer = Bukkit.getPlayer(playerId);
                             Player target = Bukkit.getPlayer(requestedTarget);
-                            if (observer == null || target == null
-                                    || !observer.hasPermission("thatsaban.spectator")) return;
+                            if (observer == null || target == null) return;
                             boolean success = sessions.containsKey(playerId)
                                     ? switchTarget(observer, target)
                                     : observe(observer, target, false);
